@@ -1,10 +1,11 @@
 # Vistio
 
-Nezávislá aplikace pro Google TV, která má sjednotit český televizní obsah. Není spojena s TV Nova, Prima ani Českou televizí.
+Nezávislá aplikace pro Google TV a telefony s Androidem, která má sjednotit český televizní obsah. Není spojena s TV Nova, Prima ani Českou televizí.
 
 ## Stav (etapa 2)
 Hotová je kostra aplikace: menu, domovská obrazovka, nastavení s diagnostikou, logo a ikona.
-Katalog, vyhledávání, oblíbené, historie a přehrávání zatím hotové nejsou.
+Živé vysílání otevírá oficiální stránky stanic ve Vistiu (modul `player`), beze změn a bez získávání streamů.
+Katalog, vyhledávání, oblíbené a historie zatím hotové nejsou. Aplikaci stanice neschválily.
 
 ## Moduly
 | Modul | Obsah |
@@ -15,7 +16,9 @@ Katalog, vyhledávání, oblíbené, historie a přehrávání zatím hotové ne
 | `data` | repozitář obsahu |
 | `providers` | moduly Nova, Prima+, iVysílání |
 
-Moduly `player` a `storage` přibudou, až budou mít skutečný obsah.
+| `player` | zobrazení oficiální stránky stanice |
+
+Modul `storage` přibude, až bude mít skutečný obsah.
 
 ## Sestavení
 GitHub Actions (`.github/workflows/build.yml`) po každém nahrání spustí testy, sestaví APK

@@ -17,7 +17,19 @@ data class ProviderInfo(
     val status: IntegrationStatus,
 )
 
-/** Modul jednoho poskytovatele. Katalogové funkce přibudou v etapě 4 a 5. */
+/** Živý kanál: oficiální stránka stanice s jejím vlastním přehrávačem. */
+data class LiveChannel(
+    val id: String,
+    val provider: ProviderId,
+    val name: String,
+    val pageUrl: String,
+)
+
+/** Modul jednoho poskytovatele. Katalog přibude v etapě 4. */
 interface Provider {
     val info: ProviderInfo
+    val liveChannels: List<LiveChannel>
+
+    /** Domény, na kterých smí zůstat stránka otevřená ve Vistiu. */
+    val allowedDomains: List<String>
 }

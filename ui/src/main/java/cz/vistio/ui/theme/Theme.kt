@@ -1,10 +1,15 @@
 package cz.vistio.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
+import cz.vistio.ui.LocalTouchUi
 
 object VistioColors {
     val Background = Color(0xFF0B0F17)
@@ -17,8 +22,10 @@ object VistioColors {
 }
 
 object VistioDimens {
-    val ScreenHorizontal = 48.dp
-    val ScreenVertical = 27.dp
+    val ScreenHorizontal: Dp
+        @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 48.dp
+    val ScreenVertical: Dp
+        @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 27.dp
     val CardCorner = 12.dp
     val Gap = 16.dp
 }
@@ -34,6 +41,8 @@ fun VistioTheme(content: @Composable () -> Unit) {
             onBackground = VistioColors.Text,
             onSurface = VistioColors.Text,
         ),
-        content = content,
-    )
+    ) {
+        // Výchozí barva textu i mimo ovládací prvky (jinak by byla černá).
+        CompositionLocalProvider(LocalContentColor provides VistioColors.Text, content = content)
+    }
 }

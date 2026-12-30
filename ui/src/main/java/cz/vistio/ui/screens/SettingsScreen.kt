@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cz.vistio.domain.ProviderInfo
 import cz.vistio.ui.R
+import cz.vistio.ui.components.FocusCard
 import cz.vistio.ui.components.FocusMemory
 import cz.vistio.ui.components.ScreenHeader
 import cz.vistio.ui.components.rememberFocusMemory
@@ -43,7 +44,7 @@ data class DeviceInfo(
 )
 
 @Composable
-fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus: Boolean) {
+fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus: Boolean, onClearData: () -> Unit) {
     val focus = rememberFocusMemory(defaultKey = "app", autoFocus = autoFocus)
     val connection = stringResource(if (device.connected) R.string.connected else R.string.disconnected)
 
@@ -78,7 +79,16 @@ fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus:
         }
         item {
             Block(focus, "data", stringResource(R.string.data_title)) {
-                Line(stringResource(R.string.data_stored), stringResource(R.string.data_none))
+                Line(stringResource(R.string.data_stored), stringResource(R.string.data_logins))
+            }
+        }
+        item {
+            FocusCard(onClick = onClearData, modifier = focus.modifier("clear")) {
+                Text(
+                    stringResource(R.string.data_clear),
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         }
     }

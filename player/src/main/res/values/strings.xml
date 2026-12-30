@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hint_remote">Šipky hýbou ukazatelem, OK klepne, Zpět se vrátí. Celou obrazovku zapnete v přehrávači stanice.</string>
+    <string name="hint_touch">Celou obrazovku zapnete v přehrávači stanice.</string>
+    <string name="blocked_redirect">Vistio zablokovalo odchod mimo web stanice.</string>
+    <string name="web_unavailable">V zařízení není dostupný Android System WebView.</string>
+    <string name="web_crashed">Stránce došla paměť nebo spadla. Zkuste ji otevřít znovu.</string>
+</resources>

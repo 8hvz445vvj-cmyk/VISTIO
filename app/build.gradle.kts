@@ -62,6 +62,7 @@ dependencies {
     implementation(project(":ui"))
     implementation(project(":data"))
     implementation(project(":providers"))
+    implementation(project(":player"))
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.splashscreen)

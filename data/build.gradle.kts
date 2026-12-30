@@ -18,4 +18,5 @@ kotlin {
 dependencies {
     api(project(":domain"))
     testImplementation(libs.junit)
+    testImplementation(project(":providers"))
 }

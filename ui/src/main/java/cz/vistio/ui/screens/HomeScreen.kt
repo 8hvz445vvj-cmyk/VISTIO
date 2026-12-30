@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cz.vistio.domain.Category
+import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.ProviderId
 import cz.vistio.domain.ProviderInfo
 import cz.vistio.ui.R
@@ -35,11 +36,13 @@ import cz.vistio.ui.theme.VistioDimens
 @Composable
 fun HomeScreen(
     providers: List<ProviderInfo>,
+    channels: List<LiveChannel>,
     autoFocus: Boolean,
+    onChannel: (LiveChannel) -> Unit,
     onProvider: (ProviderId) -> Unit,
     onCategory: (Category) -> Unit,
 ) {
-    val first = providers.firstOrNull()?.id?.name.orEmpty()
+    val first = channels.firstOrNull()?.id.orEmpty()
     val focus = rememberFocusMemory(defaultKey = first, autoFocus = autoFocus)
 
     LazyColumn(
@@ -48,6 +51,24 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item { Hero() }
+        item {
+            RowTitle(stringResource(R.string.row_live))
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(VistioDimens.Gap),
+            ) {
+                items(channels, key = { it.id }) { channel ->
+                    Tile(
+                        title = channel.name,
+                        subtitle = stringResource(R.string.live_subtitle),
+                        focus = focus,
+                        focusKey = channel.id,
+                        onClick = { onChannel(channel) },
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
+            }
+        }
         item {
             RowTitle(stringResource(R.string.row_providers))
             LazyRow(
@@ -61,6 +82,7 @@ fun HomeScreen(
                         focus = focus,
                         focusKey = provider.id.name,
                         onClick = { onProvider(provider.id) },
+                        modifier = Modifier.width(220.dp),
                     )
                 }
             }
@@ -78,6 +100,7 @@ fun HomeScreen(
                         focus = focus,
                         focusKey = category.name,
                         onClick = { onCategory(category) },
+                        modifier = Modifier.width(220.dp),
                     )
                 }
             }
@@ -115,8 +138,15 @@ private fun RowTitle(title: String) {
 }
 
 @Composable
-private fun Tile(title: String, subtitle: String, focus: FocusMemory, focusKey: String, onClick: () -> Unit) {
-    FocusCard(onClick = onClick, modifier = Modifier.width(220.dp).height(112.dp).then(focus.modifier(focusKey))) {
+internal fun Tile(
+    title: String,
+    subtitle: String,
+    focus: FocusMemory,
+    focusKey: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FocusCard(onClick = onClick, modifier = modifier.height(112.dp).then(focus.modifier(focusKey))) {
         Column(
             modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

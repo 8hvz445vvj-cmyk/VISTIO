@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,6 +105,32 @@ fun SideMenu(
                         Text(stringResource(entry.label), fontSize = 15.sp, maxLines = 1, softWrap = false)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Spodní lišta pro telefon. */
+@Composable
+fun BottomBar(selected: Section, onSelect: (Section) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(VistioColors.Card).padding(vertical = 4.dp)) {
+        entries.forEach { entry ->
+            val color = if (entry.section == selected) VistioColors.Accent else VistioColors.TextMuted
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onSelect(entry.section) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    painter = painterResource(entry.icon),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(stringResource(entry.label), fontSize = 10.sp, color = color, maxLines = 1, softWrap = false)
             }
         }
     }
