@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hint_remote">Šipky hýbou ukazatelem, OK klepne, Zpět se vrátí. Celou obrazovku zapnete v přehrávači stanice.</string>
-    <string name="hint_touch">Celou obrazovku zapnete v přehrávači stanice.</string>
+    <string name="hint_player">Nahoru a dolů přepíná kanály. Podržením OK otevřete nabídku.</string>
+    <string name="hint_page">Šipkami skáčete po stránce. Podržením OK otevřete nabídku.</string>
+    <string name="menu_title">Nabídka</string>
+    <string name="menu_player">Jen přehrávač</string>
+    <string name="menu_page">Celá stránka (přihlášení, souhlas)</string>
+    <string name="menu_pointer">Ukazatel (když skákání nestačí)</string>
+    <string name="menu_next">Další kanál</string>
+    <string name="menu_previous">Předchozí kanál</string>
+    <string name="menu_favorite">Přidat do oblíbených</string>
+    <string name="menu_unfavorite">Odebrat z oblíbených</string>
+    <string name="menu_reload">Obnovit stránku</string>
     <string name="blocked_redirect">Vistio zablokovalo odchod mimo web stanice.</string>
     <string name="web_unavailable">V zařízení není dostupný Android System WebView.</string>
     <string name="web_crashed">Stránce došla paměť nebo spadla. Zkuste ji otevřít znovu.</string>

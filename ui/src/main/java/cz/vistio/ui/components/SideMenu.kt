@@ -45,6 +45,7 @@ private data class MenuEntry(val section: Section, @StringRes val label: Int, @D
 private val entries = listOf(
     MenuEntry(Section.HOME, R.string.menu_home, R.drawable.ic_home),
     MenuEntry(Section.SEARCH, R.string.menu_search, R.drawable.ic_search),
+    MenuEntry(Section.GUIDE, R.string.menu_guide, R.drawable.ic_guide),
     MenuEntry(Section.CATEGORIES, R.string.menu_categories, R.drawable.ic_categories),
     MenuEntry(Section.FAVORITES, R.string.menu_favorites, R.drawable.ic_star),
     MenuEntry(Section.HISTORY, R.string.menu_history, R.drawable.ic_history),
@@ -67,7 +68,6 @@ fun SideMenu(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
-            .background(VistioColors.Background)
             .onFocusChanged {
                 expanded = it.hasFocus
                 onFocusChange(it.hasFocus)
@@ -75,7 +75,7 @@ fun SideMenu(
             .focusRestorer(selectedRequester)
             .focusGroup()
             .padding(horizontal = 12.dp, vertical = VistioDimens.ScreenVertical),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_vistio_mark),
@@ -83,7 +83,7 @@ fun SideMenu(
             tint = Color.Unspecified,
             modifier = Modifier.padding(start = 6.dp).size(36.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(4.dp))
         entries.forEach { entry ->
             val isSelected = entry.section == selected
             FocusCard(
@@ -93,7 +93,7 @@ fun SideMenu(
                     .fillMaxWidth()
                     .then(if (isSelected) Modifier.focusRequester(selectedRequester) else Modifier),
             ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(entry.icon),
                         contentDescription = stringResource(entry.label),
@@ -130,7 +130,7 @@ fun BottomBar(selected: Section, onSelect: (Section) -> Unit) {
                     tint = color,
                     modifier = Modifier.size(22.dp),
                 )
-                Text(stringResource(entry.label), fontSize = 10.sp, color = color, maxLines = 1, softWrap = false)
+                Text(stringResource(entry.label), fontSize = 9.sp, color = color, maxLines = 1, softWrap = false)
             }
         }
     }

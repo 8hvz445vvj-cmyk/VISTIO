@@ -1,9 +1,7 @@
 package cz.vistio.domain
 
-/** Poskytovatelé obsahu, se kterými Vistio počítá. */
 enum class ProviderId { NOVA, PRIMA, CT }
 
-/** Skutečný stav integrace. Zobrazuje se uživateli v Nastavení. */
 enum class IntegrationStatus {
     FULL,
     PARTIAL,
@@ -17,19 +15,26 @@ data class ProviderInfo(
     val status: IntegrationStatus,
 )
 
+enum class ChannelGenre { GENERAL, NEWS, SPORT, FILMS, DOCUMENTARIES, ENTERTAINMENT, KIDS }
+
 /** Živý kanál: oficiální stránka stanice s jejím vlastním přehrávačem. */
 data class LiveChannel(
     val id: String,
     val provider: ProviderId,
     val name: String,
     val pageUrl: String,
+    val genre: ChannelGenre,
+    /** Kód kanálu v oficiálním XML programu ČT, jinak null. */
+    val guideCode: String? = null,
 )
 
-/** Modul jednoho poskytovatele. Katalog přibude v etapě 4. */
 interface Provider {
     val info: ProviderInfo
     val liveChannels: List<LiveChannel>
 
     /** Domény, na kterých smí zůstat stránka otevřená ve Vistiu. */
     val allowedDomains: List<String>
+
+    /** Oficiální stránka s TV programem, pokud ji stanice má. */
+    val programmeUrl: String?
 }

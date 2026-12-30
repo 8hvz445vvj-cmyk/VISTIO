@@ -65,7 +65,7 @@ fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus:
         }
         item {
             Block(focus, "providers", stringResource(R.string.row_providers)) {
-                providers.forEach { Line(it.displayName, stringResource(statusLabel(it.status))) }
+                providers.forEach { Line(it.displayName, stringResource(R.string.status_partial)) }
             }
         }
         item {

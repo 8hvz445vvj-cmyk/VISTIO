@@ -18,6 +18,7 @@ android {
 
 dependencies {
     implementation(project(":domain"))
+    implementation(project(":storage"))
     implementation(libs.activity)
     implementation(libs.core)
 }

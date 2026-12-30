@@ -12,9 +12,9 @@ import androidx.tv.material3.darkColorScheme
 import cz.vistio.ui.LocalTouchUi
 
 object VistioColors {
-    val Background = Color(0xFF0B0F17)
-    val Card = Color(0xFF151B27)
-    val CardFocused = Color(0xFF212B3D)
+    val Background = Color(0xFF070A12)
+    val Card = Color(0xFF141B2B)
+    val CardFocused = Color(0xFF233149)
     val Accent = Color(0xFF2DD4BF)
     val Blue = Color(0xFF3B82F6)
     val Text = Color(0xFFF2F5F9)

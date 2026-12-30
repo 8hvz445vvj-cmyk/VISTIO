@@ -63,8 +63,8 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":providers"))
     implementation(project(":player"))
+    implementation(project(":storage"))
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.splashscreen)
-    testImplementation(libs.junit)
 }

@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Vistio"
-include(":app", ":ui", ":domain", ":data", ":providers", ":player")
+include(":app", ":ui", ":domain", ":data", ":providers", ":player", ":storage")

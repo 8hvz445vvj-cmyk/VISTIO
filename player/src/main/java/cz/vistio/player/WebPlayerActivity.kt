@@ -1,12 +1,16 @@
 package cz.vistio.player
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -21,6 +25,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -28,11 +33,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.isAllowedPage
+import cz.vistio.storage.UserStore
 
 /**
- * Zobrazí oficiální stránku stanice beze změn. Přehrávač, přihlášení, reklamy
- * i DRM obstarává stránka sama. Vistio jen blokuje odchod mimo web stanice.
+ * Otevře oficiální stránku stanice a její vlastní přehrávač roztáhne přes obrazovku
+ * (obdoba tlačítka „celá obrazovka“). Stream se nevytahuje; přihlášení, reklamy
+ * v přehrávači i DRM obstarává stránka.
  */
 class WebPlayerActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
@@ -41,13 +49,44 @@ class WebPlayerActivity : ComponentActivity() {
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var allowed: List<String> = emptyList()
-    private val hideCursor = Runnable { cursor?.visibility = View.GONE }
+    private lateinit var store: UserStore
+    private var ids: List<String> = emptyList()
+    private var names: List<String> = emptyList()
+    private var urls: List<String> = emptyList()
+    private var domains: List<String> = emptyList()
+    private var index = 0
+
+    /** Chce uživatel jen přehrávač? */
+    private var wantPlayer = false
+    /** Vyplňuje právě přehrávač obrazovku? */
+    private var playerShown = false
+    private var usePointer = false
+    /** Uživatel chce přehrávač i přes rozpoznané okno na stránce. */
+    private var forcePlayer = false
+    private var okDown = false
+    private var okLong = false
+    private var menu: AlertDialog? = null
+    private val script by lazy { assets.open("vistio.js").bufferedReader().use { it.readText() } }
+    private val poll = object : Runnable {
+        override fun run() {
+            tick()
+            webView?.postDelayed(this, POLL_MS)
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val url = intent.getStringExtra(EXTRA_URL).orEmpty()
-        allowed = intent.getStringArrayExtra(EXTRA_DOMAINS)?.toList().orEmpty()
+        store = UserStore(this)
+        ids = list(EXTRA_IDS)
+        names = list(EXTRA_NAMES)
+        urls = list(EXTRA_URLS)
+        domains = list(EXTRA_DOMAINS)
+        index = (savedInstanceState?.getInt(STATE_INDEX) ?: intent.getIntExtra(EXTRA_INDEX, 0))
+            .coerceIn(0, maxOf(urls.size - 1, 0))
+        wantPlayer = ids.isNotEmpty()
+        val url = urls.getOrNull(index).orEmpty()
+        allowed = allowedFor(index)
         if (!isAllowedPage(url, allowed)) {
             finish()
             return
@@ -64,19 +103,35 @@ class WebPlayerActivity : ComponentActivity() {
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+        val tv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        if (tv) {
             cursor = CursorView(this).also {
                 it.elevation = 100f
                 it.isFocusable = false
+                it.visibility = View.GONE
                 root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
             root.post {
                 cursor?.apply {
                     cursorX = root.width / 2f
                     cursorY = root.height / 2f
-                    invalidate()
                 }
             }
+        } else {
+            // Telefon nemá dlouhé OK, nabídku otevírá tlačítko v rohu.
+            val button = TextView(this).apply {
+                text = "⋮"
+                textSize = 24f
+                setTextColor(Color.WHITE)
+                setBackgroundColor(0x88000000.toInt())
+                gravity = Gravity.CENTER
+                elevation = 100f
+                contentDescription = getString(R.string.menu_title)
+                setOnClickListener { showMenu() }
+            }
+            val size = (44 * resources.displayMetrics.density).toInt()
+            root.addView(button, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END))
+            if (wantPlayer) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -93,17 +148,102 @@ class WebPlayerActivity : ComponentActivity() {
             javaScriptCanOpenWindowsAutomatically = false
             allowFileAccess = false
             allowContentAccess = false
+            // Přehrávač stanice se smí spustit sám po otevření kanálu.
+            mediaPlaybackRequiresUserGesture = false
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = client
         web.webChromeClient = chrome
         onBackPressedDispatcher.addCallback(this, back)
-        web.loadUrl(url)
-        Toast.makeText(
-            this,
-            if (cursor != null) R.string.hint_remote else R.string.hint_touch,
-            Toast.LENGTH_LONG,
-        ).show()
+        systemBars(visible = false)
+        open(index)
+        if (tv) {
+            Toast.makeText(
+                this,
+                if (wantPlayer) R.string.hint_player else R.string.hint_page,
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private fun list(key: String): List<String> = intent.getStringArrayExtra(key)?.toList().orEmpty()
+
+    private fun allowedFor(position: Int): List<String> =
+        domains.getOrNull(position).orEmpty().split(',').filter { it.isNotEmpty() }
+
+    private fun open(position: Int) {
+        index = position
+        allowed = allowedFor(position)
+        val url = urls[position]
+        if (!isAllowedPage(url, allowed)) return
+        playerShown = false
+        forcePlayer = false
+        ids.getOrNull(position)?.let(store::addHistory)
+        webView?.loadUrl(url)
+    }
+
+    private fun switchChannel(step: Int) {
+        if (ids.size < 2) return
+        leaveFullscreen()
+        val next = Math.floorMod(index + step, urls.size)
+        Toast.makeText(this, names.getOrNull(next).orEmpty(), Toast.LENGTH_SHORT).show()
+        open(next)
+    }
+
+    /** Pravidelně drží přehrávač přes celou obrazovku (stránky se mění za běhu). */
+    private fun tick() {
+        val web = webView ?: return
+        web.evaluateJavascript("$script;window.__vistio.tick($wantPlayer, $forcePlayer)") {
+            playerShown = it == "\"player\""
+        }
+    }
+
+    private fun showMenu() {
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (ids.isNotEmpty()) {
+            items += getString(R.string.menu_player) to {
+                wantPlayer = true
+                forcePlayer = true
+                usePointer = false
+                cursor?.visibility = View.GONE
+                tick()
+            }
+            items += getString(R.string.menu_next) to { switchChannel(1) }
+            items += getString(R.string.menu_previous) to { switchChannel(-1) }
+            val id = ids[index]
+            val label = if (id in store.favorites()) R.string.menu_unfavorite else R.string.menu_favorite
+            items += getString(label) to {
+                store.toggleFavorite(id)
+                Unit
+            }
+        }
+        items += getString(R.string.menu_page) to {
+            wantPlayer = false
+                forcePlayer = false
+            usePointer = false
+            cursor?.visibility = View.GONE
+            leaveFullscreen()
+            tick()
+        }
+        if (cursor != null) {
+            items += getString(R.string.menu_pointer) to {
+                wantPlayer = false
+                forcePlayer = false
+                usePointer = true
+                cursor?.visibility = View.VISIBLE
+                tick()
+            }
+        }
+        items += getString(R.string.menu_reload) to {
+            playerShown = false
+            webView?.reload()
+            Unit
+        }
+        menu?.dismiss()
+        menu = AlertDialog.Builder(this)
+            .setTitle(names.getOrNull(index) ?: getString(R.string.menu_title))
+            .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
+            .show()
     }
 
     private val client = object : WebViewClient() {
@@ -155,9 +295,12 @@ class WebPlayerActivity : ComponentActivity() {
     private val back = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
             val web = webView
+            val start = Uri.parse(urls.getOrNull(index).orEmpty()).path.orEmpty().trimEnd('/')
+            val here = Uri.parse(web?.url.orEmpty()).path.orEmpty().trimEnd('/')
             when {
                 fullscreenView != null -> leaveFullscreen()
-                web != null && web.canGoBack() -> web.goBack()
+                // Zpět po přihlášení nebo proklikání; jinak rovnou do Vistia.
+                !playerShown && web != null && here != start && web.canGoBack() -> web.goBack()
                 else -> finish()
             }
         }
@@ -169,7 +312,6 @@ class WebPlayerActivity : ComponentActivity() {
         root.removeView(view)
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
-        systemBars(visible = true)
     }
 
     private fun systemBars(visible: Boolean) {
@@ -182,43 +324,82 @@ class WebPlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Na televizi: šipky hýbou ukazatelem, OK klepne, na okraji se stránka posouvá. */
+    /**
+     * Ovladač: při přehrávání nahoru/dolů přepíná kanály a OK pozastaví.
+     * Na stránce šipky skáčou mezi prvky. Podržení OK otevře nabídku.
+     */
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val pointer = cursor ?: return super.dispatchKeyEvent(event)
-        val dx: Int
-        val dy: Int
-        var click = false
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> { dx = -1; dy = 0 }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { dx = 1; dy = 0 }
-            KeyEvent.KEYCODE_DPAD_UP -> { dx = 0; dy = -1 }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { dx = 0; dy = 1 }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { dx = 0; dy = 0; click = true }
-            else -> return super.dispatchKeyEvent(event)
-        }
-        if (event.action != KeyEvent.ACTION_DOWN) return true
-
-        val wasHidden = pointer.visibility != View.VISIBLE
-        pointer.visibility = View.VISIBLE
-        pointer.removeCallbacks(hideCursor)
-        pointer.postDelayed(hideCursor, CURSOR_TIMEOUT_MS)
-
-        if (click) {
-            if (!wasHidden && event.repeatCount == 0) tap(pointer.cursorX, pointer.cursorY)
+        val code = event.keyCode
+        if (code == KeyEvent.KEYCODE_MENU) {
+            if (event.action == KeyEvent.ACTION_UP) showMenu()
             return true
         }
-        val step = resources.displayMetrics.density * (16 + minOf(event.repeatCount, 10) * 4)
+        if (cursor == null) return super.dispatchKeyEvent(event)
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount == 0) {
+                    okDown = true
+                    okLong = false
+                } else if (okDown && !okLong) {
+                    okLong = true
+                    showMenu()
+                }
+            } else if (event.action == KeyEvent.ACTION_UP && okDown) {
+                okDown = false
+                if (!okLong) click()
+            }
+            return true
+        }
+        val direction = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+            KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> "up"
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> "down"
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (usePointer) {
+            if (down) movePointer(direction, event.repeatCount)
+            return true
+        }
+        if (playerShown || fullscreenView != null) {
+            // Vlevo a vpravo dostane přehrávač stanice (posun v čase, pokud ho umí).
+            if (direction == "left" || direction == "right") return super.dispatchKeyEvent(event)
+            if (down && event.repeatCount == 0) switchChannel(if (direction == "up") 1 else -1)
+            return true
+        }
+        if (down) webView?.evaluateJavascript("window.__vistio && window.__vistio.move('$direction')", null)
+        return true
+    }
+
+    private fun click() {
+        val web = webView ?: return
+        val pointer = cursor
+        when {
+            usePointer && pointer != null -> tap(pointer.cursorX, pointer.cursorY)
+            playerShown || fullscreenView != null -> tap(root.width / 2f, root.height / 2f)
+            else -> web.evaluateJavascript("window.__vistio ? window.__vistio.point() : ''") { result ->
+                val parts = result.trim('"').split(',').mapNotNull { it.toFloatOrNull() }
+                if (parts.size == 2) {
+                    tap(web.left + parts[0] * web.width, web.top + parts[1] * web.height)
+                }
+            }
+        }
+    }
+
+    private fun movePointer(direction: String, repeat: Int) {
+        val pointer = cursor ?: return
+        val step = resources.displayMetrics.density * (16 + minOf(repeat, 10) * 4)
         val width = root.width.toFloat()
         val height = root.height.toFloat()
-        val newY = pointer.cursorY + dy * step
-        if (fullscreenView == null && (newY < 0 || newY > height)) {
-            webView?.scrollBy(0, (dy * step * 2).toInt())
-        }
-        pointer.cursorX = (pointer.cursorX + dx * step).coerceIn(0f, width - 1)
+        val dx = when (direction) { "left" -> -step; "right" -> step; else -> 0f }
+        val dy = when (direction) { "up" -> -step; "down" -> step; else -> 0f }
+        val newY = pointer.cursorY + dy
+        if (newY < 0 || newY > height) webView?.scrollBy(0, (dy * 2).toInt())
+        pointer.cursorX = (pointer.cursorX + dx).coerceIn(0f, width - 1)
         pointer.cursorY = newY.coerceIn(0f, height - 1)
         pointer.invalidate()
-        return true
     }
 
     private fun tap(x: Float, y: Float) {
@@ -233,16 +414,27 @@ class WebPlayerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        webView?.onResume()
+        webView?.let {
+            it.onResume()
+            it.removeCallbacks(poll)
+            it.postDelayed(poll, POLL_MS)
+        }
     }
 
     override fun onPause() {
+        webView?.removeCallbacks(poll)
         webView?.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_INDEX, index)
+    }
+
     override fun onDestroy() {
+        menu?.dismiss()
         webView?.let {
             (it.parent as? FrameLayout)?.removeView(it)
             it.destroy()
@@ -252,13 +444,31 @@ class WebPlayerActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val EXTRA_URL = "url"
+        private const val EXTRA_IDS = "ids"
+        private const val EXTRA_NAMES = "names"
+        private const val EXTRA_URLS = "urls"
         private const val EXTRA_DOMAINS = "domains"
-        private const val CURSOR_TIMEOUT_MS = 5_000L
+        private const val EXTRA_INDEX = "index"
+        private const val STATE_INDEX = "index"
+        private const val POLL_MS = 1_000L
 
-        fun intent(context: Context, url: String, allowedDomains: List<String>): Intent =
+        /** Živé kanály: jen přehrávač, šipkami se přepíná mezi nimi. */
+        fun channels(
+            context: Context,
+            channels: List<LiveChannel>,
+            index: Int,
+            allowedDomains: (LiveChannel) -> List<String>,
+        ): Intent = Intent(context, WebPlayerActivity::class.java)
+            .putExtra(EXTRA_IDS, channels.map { it.id }.toTypedArray())
+            .putExtra(EXTRA_NAMES, channels.map { it.name }.toTypedArray())
+            .putExtra(EXTRA_URLS, channels.map { it.pageUrl }.toTypedArray())
+            .putExtra(EXTRA_DOMAINS, channels.map { allowedDomains(it).joinToString(",") }.toTypedArray())
+            .putExtra(EXTRA_INDEX, index)
+
+        /** Obyčejná stránka stanice (například TV program). */
+        fun page(context: Context, url: String, allowedDomains: List<String>): Intent =
             Intent(context, WebPlayerActivity::class.java)
-                .putExtra(EXTRA_URL, url)
-                .putExtra(EXTRA_DOMAINS, allowedDomains.toTypedArray())
+                .putExtra(EXTRA_URLS, arrayOf(url))
+                .putExtra(EXTRA_DOMAINS, arrayOf(allowedDomains.joinToString(",")))
     }
 }

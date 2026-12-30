@@ -25,6 +25,7 @@ kotlin {
     compilerOptions {
         optIn.add("androidx.tv.material3.ExperimentalTvMaterial3Api")
         optIn.add("androidx.compose.ui.ExperimentalComposeUiApi")
+        optIn.add("androidx.compose.foundation.ExperimentalFoundationApi")
     }
 }
 

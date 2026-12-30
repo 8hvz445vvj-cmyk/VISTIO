@@ -1,51 +1,58 @@
 package cz.vistio.providers
 
+import cz.vistio.domain.ChannelGenre
 import cz.vistio.domain.IntegrationStatus
 import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.Provider
 import cz.vistio.domain.ProviderId
 import cz.vistio.domain.ProviderInfo
 
-// Moduly jen odkazují na oficiální stránky živého vysílání. Stream z nich nezískávají
-// a stránku neupravují: přehrávač, přihlášení, reklamy i ochrana obsahu patří stanici.
+// Moduly jen odkazují na oficiální stránky stanic. Stream z nich nezískávají:
+// přehrávač, přihlášení, reklamy v přehrávači i ochrana obsahu patří stanici.
 // Adresy ověřeny na webech stanic 30. 12. 2026.
 
 class NovaProvider : Provider {
     override val info = ProviderInfo(ProviderId.NOVA, "TV Nova", IntegrationStatus.PARTIAL)
     override val allowedDomains = listOf("nova.cz", "oneplay.cz")
+    override val programmeUrl: String? = "https://tv.nova.cz/program"
     override val liveChannels = listOf(
-        LiveChannel("nova-nova", ProviderId.NOVA, "Nova", "https://tv.nova.cz/sledujte-zive/1-nova"),
-        LiveChannel("nova-nova-cinema", ProviderId.NOVA, "Nova Cinema", "https://tv.nova.cz/sledujte-zive/2-nova-cinema"),
-        LiveChannel("nova-nova-action", ProviderId.NOVA, "Nova Action", "https://tv.nova.cz/sledujte-zive/3-nova-action"),
-        LiveChannel("nova-nova-fun", ProviderId.NOVA, "Nova Fun", "https://tv.nova.cz/sledujte-zive/4-nova-fun"),
-        LiveChannel("nova-nova-lady", ProviderId.NOVA, "Nova Lady", "https://tv.nova.cz/sledujte-zive/29-nova-lady"),
-        LiveChannel("nova-nova-krimi", ProviderId.NOVA, "Nova Krimi", "https://tv.nova.cz/sledujte-zive/5-nova-krimi"),
+        LiveChannel("nova-nova", ProviderId.NOVA, "Nova", "https://tv.nova.cz/sledujte-zive/1-nova", ChannelGenre.GENERAL),
+        LiveChannel("nova-cinema", ProviderId.NOVA, "Nova Cinema", "https://tv.nova.cz/sledujte-zive/2-nova-cinema", ChannelGenre.FILMS),
+        LiveChannel("nova-action", ProviderId.NOVA, "Nova Action", "https://tv.nova.cz/sledujte-zive/3-nova-action", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("nova-fun", ProviderId.NOVA, "Nova Fun", "https://tv.nova.cz/sledujte-zive/4-nova-fun", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("nova-lady", ProviderId.NOVA, "Nova Lady", "https://tv.nova.cz/sledujte-zive/29-nova-lady", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("nova-krimi", ProviderId.NOVA, "Nova Krimi", "https://tv.nova.cz/sledujte-zive/5-nova-krimi", ChannelGenre.ENTERTAINMENT),
     )
 }
 
 class PrimaProvider : Provider {
     override val info = ProviderInfo(ProviderId.PRIMA, "Prima+", IntegrationStatus.PARTIAL)
     override val allowedDomains = listOf("iprima.cz")
+    override val programmeUrl: String? = "https://www.iprima.cz/tv-program"
     override val liveChannels = listOf(
-        LiveChannel("prima-prima", ProviderId.PRIMA, "Prima", "https://www.iprima.cz/zive/prima"),
-        LiveChannel("prima-zoom", ProviderId.PRIMA, "Prima ZOOM", "https://www.iprima.cz/zive/zoom"),
-        LiveChannel("prima-love", ProviderId.PRIMA, "Prima LOVE", "https://www.iprima.cz/zive/love"),
-        LiveChannel("prima-krimi", ProviderId.PRIMA, "Prima KRIMI", "https://www.iprima.cz/zive/krimi"),
-        LiveChannel("prima-cool", ProviderId.PRIMA, "Prima COOL", "https://www.iprima.cz/zive/cool"),
-        LiveChannel("prima-max", ProviderId.PRIMA, "Prima MAX", "https://www.iprima.cz/zive/max"),
-        LiveChannel("prima-show", ProviderId.PRIMA, "Prima SHOW", "https://www.iprima.cz/zive/show"),
-        LiveChannel("prima-star", ProviderId.PRIMA, "Prima STAR", "https://www.iprima.cz/zive/star"),
-        LiveChannel("prima-sport", ProviderId.PRIMA, "Prima SPORT", "https://www.iprima.cz/zive/sport"),
-        LiveChannel("prima-cnn", ProviderId.PRIMA, "CNN Prima News", "https://cnn.iprima.cz/vysilani"),
+        LiveChannel("prima-prima", ProviderId.PRIMA, "Prima", "https://www.iprima.cz/zive/prima", ChannelGenre.GENERAL),
+        LiveChannel("prima-zoom", ProviderId.PRIMA, "Prima ZOOM", "https://www.iprima.cz/zive/zoom", ChannelGenre.DOCUMENTARIES),
+        LiveChannel("prima-love", ProviderId.PRIMA, "Prima LOVE", "https://www.iprima.cz/zive/love", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("prima-krimi", ProviderId.PRIMA, "Prima KRIMI", "https://www.iprima.cz/zive/krimi", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("prima-cool", ProviderId.PRIMA, "Prima COOL", "https://www.iprima.cz/zive/cool", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("prima-max", ProviderId.PRIMA, "Prima MAX", "https://www.iprima.cz/zive/max", ChannelGenre.FILMS),
+        LiveChannel("prima-show", ProviderId.PRIMA, "Prima SHOW", "https://www.iprima.cz/zive/show", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("prima-star", ProviderId.PRIMA, "Prima STAR", "https://www.iprima.cz/zive/star", ChannelGenre.ENTERTAINMENT),
+        LiveChannel("prima-sport", ProviderId.PRIMA, "Prima SPORT", "https://www.iprima.cz/zive/sport", ChannelGenre.SPORT),
+        LiveChannel("prima-cnn", ProviderId.PRIMA, "CNN Prima News", "https://cnn.iprima.cz/vysilani", ChannelGenre.NEWS),
     )
 }
 
 class IPlayerProvider : Provider {
     override val info = ProviderInfo(ProviderId.CT, "ČT iVysílání", IntegrationStatus.PARTIAL)
     override val allowedDomains = listOf("ceskatelevize.cz")
+    override val programmeUrl: String? = null
     override val liveChannels = listOf(
-        LiveChannel("ct-1", ProviderId.CT, "ČT1", "https://www.ceskatelevize.cz/ivysilani/zive/ct1"),
-        LiveChannel("ct-all", ProviderId.CT, "Všechny kanály ČT", "https://www.ceskatelevize.cz/zive/"),
+        LiveChannel("ct-1", ProviderId.CT, "ČT1", "https://www.ceskatelevize.cz/zive/ct1/", ChannelGenre.GENERAL, "ct1"),
+        LiveChannel("ct-2", ProviderId.CT, "ČT2", "https://www.ceskatelevize.cz/zive/ct2/", ChannelGenre.GENERAL, "ct2"),
+        LiveChannel("ct-24", ProviderId.CT, "ČT24", "https://www.ceskatelevize.cz/zive/ct24/", ChannelGenre.NEWS, "ct24"),
+        LiveChannel("ct-sport", ProviderId.CT, "ČT sport", "https://www.ceskatelevize.cz/zive/sport/", ChannelGenre.SPORT, "ct4"),
+        LiveChannel("ct-decko", ProviderId.CT, "ČT :D Déčko", "https://www.ceskatelevize.cz/zive/decko/", ChannelGenre.KIDS, "ct5"),
     )
 }
 

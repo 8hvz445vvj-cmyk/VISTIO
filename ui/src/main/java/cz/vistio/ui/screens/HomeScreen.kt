@@ -3,18 +3,10 @@ package cz.vistio.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
@@ -22,137 +14,47 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import cz.vistio.domain.Category
-import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.ProviderId
-import cz.vistio.domain.ProviderInfo
 import cz.vistio.ui.R
-import cz.vistio.ui.components.FocusCard
-import cz.vistio.ui.components.FocusMemory
-import cz.vistio.ui.components.rememberFocusMemory
+import cz.vistio.ui.components.providerColor
 import cz.vistio.ui.theme.VistioColors
 import cz.vistio.ui.theme.VistioDimens
 
 @Composable
-fun HomeScreen(
-    providers: List<ProviderInfo>,
-    channels: List<LiveChannel>,
-    autoFocus: Boolean,
-    onChannel: (LiveChannel) -> Unit,
-    onProvider: (ProviderId) -> Unit,
-    onCategory: (Category) -> Unit,
-) {
-    val first = channels.firstOrNull()?.id.orEmpty()
-    val focus = rememberFocusMemory(defaultKey = first, autoFocus = autoFocus)
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = VistioDimens.ScreenVertical),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        item { Hero() }
-        item {
-            RowTitle(stringResource(R.string.row_live))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(VistioDimens.Gap),
-            ) {
-                items(channels, key = { it.id }) { channel ->
-                    Tile(
-                        title = channel.name,
-                        subtitle = stringResource(R.string.live_subtitle),
-                        focus = focus,
-                        focusKey = channel.id,
-                        onClick = { onChannel(channel) },
-                        modifier = Modifier.width(180.dp),
-                    )
-                }
-            }
-        }
-        item {
-            RowTitle(stringResource(R.string.row_providers))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(VistioDimens.Gap),
-            ) {
-                items(providers, key = { it.id.name }) { provider ->
-                    Tile(
-                        title = provider.displayName,
-                        subtitle = stringResource(statusLabel(provider.status)),
-                        focus = focus,
-                        focusKey = provider.id.name,
-                        onClick = { onProvider(provider.id) },
-                        modifier = Modifier.width(220.dp),
-                    )
-                }
-            }
-        }
-        item {
-            RowTitle(stringResource(R.string.row_categories))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(VistioDimens.Gap),
-            ) {
-                items(Category.entries, key = { it.name }) { category ->
-                    Tile(
-                        title = stringResource(categoryLabel(category)),
-                        subtitle = stringResource(R.string.in_progress),
-                        focus = focus,
-                        focusKey = category.name,
-                        onClick = { onCategory(category) },
-                        modifier = Modifier.width(220.dp),
-                    )
-                }
-            }
+fun HomeScreen(data: Channels, autoFocus: Boolean) {
+    val recent = data.byIds(data.history)
+    val favorites = data.byIds(data.favorites)
+    val shelves = buildList {
+        if (recent.isNotEmpty()) add(Shelf("recent", stringResource(R.string.row_recent), recent))
+        if (favorites.isNotEmpty()) add(Shelf("favorites", stringResource(R.string.menu_favorites), favorites))
+        ProviderId.entries.asReversed().forEach { id ->
+            add(Shelf(id.name, stringResource(providerLabel(id)), data.all.filter { it.provider == id }))
         }
     }
-}
+    val featured = recent.firstOrNull() ?: data.all.firstOrNull()
 
-@Composable
-private fun Hero() {
-    Column(
-        modifier = Modifier
-            .padding(horizontal = VistioDimens.ScreenHorizontal)
-            .fillMaxWidth()
-            .background(
-                Brush.horizontalGradient(listOf(VistioColors.Blue.copy(alpha = 0.35f), VistioColors.Card)),
-                RoundedCornerShape(VistioDimens.CardCorner),
-            )
-            .padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.app_title), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = VistioColors.Text)
-        Text(stringResource(R.string.hero_text), fontSize = 16.sp, color = VistioColors.TextMuted)
-    }
-}
-
-@Composable
-private fun RowTitle(title: String) {
-    Text(
-        text = title,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = VistioColors.Text,
-        modifier = Modifier.padding(horizontal = VistioDimens.ScreenHorizontal),
-    )
-}
-
-@Composable
-internal fun Tile(
-    title: String,
-    subtitle: String,
-    focus: FocusMemory,
-    focusKey: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FocusCard(onClick = onClick, modifier = modifier.height(112.dp).then(focus.modifier(focusKey))) {
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(subtitle, fontSize = 13.sp, color = VistioColors.TextMuted, maxLines = 1)
+    ChannelShelves(shelves, data, autoFocus) {
+        if (featured != null) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = VistioDimens.ScreenHorizontal)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(listOf(providerColor(featured.provider), VistioColors.Card)),
+                        RoundedCornerShape(VistioDimens.CardCorner),
+                    )
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.hero_label), fontSize = 13.sp, color = VistioColors.Text)
+                Text(featured.name, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = VistioColors.Text)
+                Text(
+                    data.nowPlaying[featured.id] ?: stringResource(R.string.hero_text),
+                    fontSize = 14.sp,
+                    color = VistioColors.Text,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
