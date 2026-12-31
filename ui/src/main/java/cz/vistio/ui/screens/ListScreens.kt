@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import cz.vistio.domain.ChannelGenre
 import cz.vistio.ui.R
 import cz.vistio.ui.components.Chip
