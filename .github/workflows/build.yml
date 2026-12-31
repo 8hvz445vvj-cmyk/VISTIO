@@ -47,6 +47,23 @@ jobs:
           chmod +x gradlew
           ./gradlew :domain:test :data:test :app:testDebugUnitTest
 
+      - name: Trvalý podpisový klíč (pokud je nastavený)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.VISTIO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.VISTIO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vistio.p12"
+            {
+              echo "VISTIO_KEYSTORE_PATH=$RUNNER_TEMP/vistio.p12"
+              echo "VISTIO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "VISTIO_KEY_ALIAS=vistio"
+              echo "VISTIO_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::Bez trvalého klíče: novější APK nepůjde nainstalovat přes starší."
+          fi
+
       - name: Sestavit APK
         env:
           VISTIO_BUILD: ${{ github.run_number }}
