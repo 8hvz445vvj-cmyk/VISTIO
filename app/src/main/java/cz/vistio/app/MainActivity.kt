@@ -2,6 +2,8 @@ package cz.vistio.app
 
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Looper
+import android.webkit.WebSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,6 +26,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Jádro prohlížeče se připraví v klidné chvíli, první kanál se pak otevře dřív.
+        Looper.myQueue().addIdleHandler {
+            runCatching { WebSettings.getDefaultUserAgent(applicationContext) }
+            false
+        }
         val container = (application as VistioApplication).container
         val touchUi = !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         setContent {

@@ -14,4 +14,5 @@
     <string name="blocked_redirect">Vistio zablokovalo odchod mimo web stanice.</string>
     <string name="web_unavailable">V zařízení není dostupný Android System WebView.</string>
     <string name="web_crashed">Stránce došla paměť nebo spadla. Zkuste ji otevřít znovu.</string>
+    <string name="loading_player">Připravuji přehrávač…</string>
 </resources>

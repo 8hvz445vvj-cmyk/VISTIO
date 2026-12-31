@@ -68,4 +68,8 @@
     <string name="data_cleared">Data webů byla smazána.</string>
     <string name="favorite_added">Přidáno do oblíbených</string>
     <string name="favorite_removed">Odebráno z oblíbených</string>
+    <string name="cookies_title">Okno o cookies na webech stanic</string>
+    <string name="cookies_reject">Odmítat volitelné</string>
+    <string name="cookies_accept">Přijímat</string>
+    <string name="cookies_ask">Ptát se mě</string>
 </resources>

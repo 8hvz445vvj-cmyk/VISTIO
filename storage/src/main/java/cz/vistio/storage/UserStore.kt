@@ -28,6 +28,13 @@ class UserStore(context: Context) {
             prefs.edit().putString(GUIDE_USER, value).apply()
         }
 
+    /** Co udělat s oknem o cookies: "reject", "accept" nebo "ask". */
+    var cookieMode: String
+        get() = prefs.getString(COOKIES, "reject") ?: "reject"
+        set(value) {
+            prefs.edit().putString(COOKIES, value).apply()
+        }
+
     private fun list(key: String): List<String> =
         prefs.getString(key, "").orEmpty().split(',').filter { it.isNotEmpty() }
 
@@ -39,5 +46,6 @@ class UserStore(context: Context) {
         const val FAVORITES = "favorites"
         const val HISTORY = "history"
         const val GUIDE_USER = "guideUser"
+        const val COOKIES = "cookies"
     }
 }

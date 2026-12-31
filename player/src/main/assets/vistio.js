@@ -1,6 +1,6 @@
 (function () {
   if (window.__vistio) return;
-  var filled = null, changed = [], current = null;
+  var filled = null, changed = [], current = null, started = false;
 
   function visible(el) {
     var r = el.getBoundingClientRect(), s = getComputedStyle(el);
@@ -18,6 +18,70 @@
       return r.width > 100 && r.height > 20 && s.display !== 'none' && s.opacity !== '0' &&
         (s.visibility !== 'hidden' || el.closest('[data-vistio-hidden]'));
     });
+  }
+
+  /* ---- Automatické odbavení oken ---- */
+  var REJECT = /(odm[ií]tnout|zam[ií]tnout|nesouhlas[ií]m|(pouze|jen) (nezbytn|nutn)|reject|decline)/i;
+  var ACCEPT = /(p[řr]ijmout|souhlas[ií]m|povolit v[šs]e|accept|agree)/i;
+  var UNSUPPORTED = /(nen[ií] (pln[ěe] )?podporov|nepodporovan|not supported|unsupported)/i;
+  var CONTINUE = /^\s*(pokra[čc]ovat|p[řr]esto|continue|rozum[ií]m|zav[řr][ií]t|ok)/i;
+  var CONSENT = '[id*="didomi"],#onetrust-banner-sdk,[id^="CybotCookiebot"],[class*="cmp"],[class*="consent"],' +
+    '[class*="cookie"],[id*="consent"],[id*="cookie"],[role="dialog"],[aria-modal="true"]';
+
+  function buttons(root) {
+    return root.querySelectorAll('button,a,[role="button"],input[type="button"]');
+  }
+
+  function label(el) { return (el.textContent || el.value || '').trim(); }
+
+  /* Každé tlačítko zmáčkneme nejvýš jednou. */
+  function press(el) {
+    if (el.__vistioPressed || !visible(el)) return false;
+    el.__vistioPressed = true;
+    el.click();
+    return true;
+  }
+
+  function consent(mode) {
+    if (mode !== 'reject' && mode !== 'accept') return;
+    var boxes = Array.prototype.filter.call(document.querySelectorAll(CONSENT), function (box) {
+      return box !== document.body && box !== document.documentElement && visible(box) &&
+        /(cookie|souhlas|osobn[ií]ch [úu]daj|consent)/i.test(box.textContent || '');
+    });
+    if (!boxes.length) return;
+    var wanted = mode === 'accept' ? ACCEPT : REJECT;
+    boxes.some(function (box) {
+      return Array.prototype.some.call(buttons(box), function (el) {
+        var text = label(el);
+        return text.length < 60 && wanted.test(text) && press(el);
+      });
+    });
+  }
+
+  function unsupported() {
+    Array.prototype.forEach.call(buttons(document), function (el) {
+      var text = label(el);
+      if (text.length > 40 || !CONTINUE.test(text)) return;
+      var node = el.parentElement;
+      for (var i = 0; node && node !== document.body && i < 4; i++, node = node.parentElement) {
+        var around = node.textContent || '';
+        if (around.length < 600 && UNSUPPORTED.test(around)) { press(el); return; }
+      }
+    });
+  }
+
+  function playing() {
+    var videos = filled ? filled.querySelectorAll('video') : [];
+    if (filled && filled.tagName === 'VIDEO') videos = [filled];
+    var video = videos[0];
+    if (!video) return false;
+    if (!video.paused && video.readyState > 2) { started = true; return true; }
+    /* Spouštíme jen před prvním přehráním, pozdější pauzu necháme být. */
+    if (!started && video.paused) {
+      var result = video.play();
+      if (result && result.catch) result.catch(function () {});
+    }
+    return started;
   }
 
   function findPlayer() {
@@ -100,16 +164,25 @@
   }
 
   window.__vistio = {
-    /* Vrací "player", když přehrávač vyplňuje obrazovku, jinak "page". */
-    tick: function (wantPlayer, force) {
-      if (!wantPlayer || (!force && needsUser())) { if (filled) restore(); return 'page'; }
-      if (filled && document.contains(filled)) return 'player';
-      restore();
-      var el = findPlayer();
-      if (!el) return 'page';
-      mark(null);
-      fill(el);
-      return 'player';
+    /*
+     * "ready"  přehrávač vyplňuje obrazovku a hraje
+     * "player" vyplňuje obrazovku, stav přehrávání nejde zjistit (vnořený rámec)
+     * "user"   stránka potřebuje uživatele (přihlášení, souhlas)
+     * "page"   přehrávač zatím není
+     */
+    tick: function (wantPlayer, force, cookies) {
+      consent(cookies);
+      unsupported();
+      if (!wantPlayer) { if (filled) restore(); return 'page'; }
+      if (!force && needsUser()) { if (filled) restore(); return 'user'; }
+      if (!filled || !document.contains(filled)) {
+        restore();
+        var el = findPlayer();
+        if (!el) return 'page';
+        mark(null);
+        fill(el);
+      }
+      return playing() ? 'ready' : 'player';
     },
     /* Skok na nejbližší prvek ve směru šipky. */
     move: function (direction) {

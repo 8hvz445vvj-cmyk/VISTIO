@@ -149,7 +149,17 @@ fun VistioApp(container: AppContainer, resumes: Int) {
                 )
                 Section.SETTINGS -> {
                     val device = remember { readDeviceInfo(context) }
-                    SettingsScreen(repository.providerInfos(), device, autoFocus) {
+                    val cookieMode = remember(changes) { store.cookieMode }
+                    SettingsScreen(
+                        providers = repository.providerInfos(),
+                        device = device,
+                        autoFocus = autoFocus,
+                        cookieMode = cookieMode,
+                        onCookieMode = {
+                            store.cookieMode = it
+                            changes++
+                        },
+                    ) {
                         clearWebData()
                         Toast.makeText(context, R.string.data_cleared, Toast.LENGTH_SHORT).show()
                     }

@@ -66,11 +66,15 @@ class WebPlayerActivity : ComponentActivity() {
     private var okDown = false
     private var okLong = false
     private var menu: AlertDialog? = null
+    private var loading: LoadingView? = null
+    private var loadingSince = 0L
+    private var stateSince = 0L
+    private var lastState = ""
     private val script by lazy { assets.open("vistio.js").bufferedReader().use { it.readText() } }
     private val poll = object : Runnable {
         override fun run() {
             tick()
-            webView?.postDelayed(this, POLL_MS)
+            webView?.postDelayed(this, if (loading?.visibility == View.VISIBLE) FAST_POLL_MS else POLL_MS)
         }
     }
 
@@ -103,6 +107,12 @@ class WebPlayerActivity : ComponentActivity() {
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (wantPlayer) {
+            loading = LoadingView(this).also {
+                it.elevation = 50f
+                root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }
+        }
         val tv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         if (tv) {
             cursor = CursorView(this).also {
@@ -179,7 +189,35 @@ class WebPlayerActivity : ComponentActivity() {
         playerShown = false
         forcePlayer = false
         ids.getOrNull(position)?.let(store::addHistory)
+        if (wantPlayer) showLoading(names.getOrNull(position).orEmpty())
         webView?.loadUrl(url)
+    }
+
+    private fun showLoading(name: String) {
+        loading?.show(name)
+        loadingSince = SystemClock.uptimeMillis()
+        stateSince = loadingSince
+        lastState = ""
+    }
+
+    private fun hideLoading() {
+        loading?.visibility = View.GONE
+    }
+
+    /** Clonu s názvem kanálu odkryjeme, až je co ukázat. */
+    private fun updateLoading(state: String) {
+        val now = SystemClock.uptimeMillis()
+        if (state != lastState) {
+            lastState = state
+            stateSince = now
+        }
+        if (loading?.visibility != View.VISIBLE) return
+        val steady = now - stateSince
+        val done = state == "ready" ||
+            (state == "player" && steady > PLAYER_GRACE_MS) ||
+            (state == "user" && steady > USER_GRACE_MS) ||
+            now - loadingSince > LOADING_LIMIT_MS
+        if (done) hideLoading()
     }
 
     private fun switchChannel(step: Int) {
@@ -193,8 +231,11 @@ class WebPlayerActivity : ComponentActivity() {
     /** Pravidelně drží přehrávač přes celou obrazovku (stránky se mění za běhu). */
     private fun tick() {
         val web = webView ?: return
-        web.evaluateJavascript("$script;window.__vistio.tick($wantPlayer, $forcePlayer)") {
-            playerShown = it == "\"player\""
+        val call = "window.__vistio.tick($wantPlayer, $forcePlayer, '${store.cookieMode}')"
+        web.evaluateJavascript("$script;$call") {
+            val state = it.trim('"')
+            playerShown = state == "player" || state == "ready"
+            updateLoading(state)
         }
     }
 
@@ -230,6 +271,7 @@ class WebPlayerActivity : ComponentActivity() {
                 wantPlayer = false
                 forcePlayer = false
                 usePointer = true
+                hideLoading()
                 cursor?.visibility = View.VISIBLE
                 tick()
             }
@@ -299,6 +341,7 @@ class WebPlayerActivity : ComponentActivity() {
             val here = Uri.parse(web?.url.orEmpty()).path.orEmpty().trimEnd('/')
             when {
                 fullscreenView != null -> leaveFullscreen()
+                loading?.visibility == View.VISIBLE -> finish()
                 // Zpět po přihlášení nebo proklikání; jinak rovnou do Vistia.
                 !playerShown && web != null && here != start && web.canGoBack() -> web.goBack()
                 else -> finish()
@@ -375,6 +418,7 @@ class WebPlayerActivity : ComponentActivity() {
 
     private fun click() {
         val web = webView ?: return
+        if (loading?.visibility == View.VISIBLE) return
         val pointer = cursor
         when {
             usePointer && pointer != null -> tap(pointer.cursorX, pointer.cursorY)
@@ -417,7 +461,7 @@ class WebPlayerActivity : ComponentActivity() {
         webView?.let {
             it.onResume()
             it.removeCallbacks(poll)
-            it.postDelayed(poll, POLL_MS)
+            it.postDelayed(poll, FAST_POLL_MS)
         }
     }
 
@@ -451,6 +495,10 @@ class WebPlayerActivity : ComponentActivity() {
         private const val EXTRA_INDEX = "index"
         private const val STATE_INDEX = "index"
         private const val POLL_MS = 1_000L
+        private const val FAST_POLL_MS = 250L
+        private const val PLAYER_GRACE_MS = 3_000L
+        private const val USER_GRACE_MS = 2_500L
+        private const val LOADING_LIMIT_MS = 20_000L
 
         /** Živé kanály: jen přehrávač, šipkami se přepíná mezi nimi. */
         fun channels(

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cz.vistio.domain.ProviderInfo
 import cz.vistio.ui.R
+import cz.vistio.ui.components.Chip
 import cz.vistio.ui.components.FocusCard
 import cz.vistio.ui.components.FocusMemory
 import cz.vistio.ui.components.ScreenHeader
@@ -44,7 +45,14 @@ data class DeviceInfo(
 )
 
 @Composable
-fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus: Boolean, onClearData: () -> Unit) {
+fun SettingsScreen(
+    providers: List<ProviderInfo>,
+    device: DeviceInfo,
+    autoFocus: Boolean,
+    cookieMode: String,
+    onCookieMode: (String) -> Unit,
+    onClearData: () -> Unit,
+) {
     val focus = rememberFocusMemory(defaultKey = "app", autoFocus = autoFocus)
     val connection = stringResource(if (device.connected) R.string.connected else R.string.disconnected)
 
@@ -80,6 +88,25 @@ fun SettingsScreen(providers: List<ProviderInfo>, device: DeviceInfo, autoFocus:
         item {
             Block(focus, "data", stringResource(R.string.data_title)) {
                 Line(stringResource(R.string.data_stored), stringResource(R.string.data_logins))
+            }
+        }
+        item {
+            Text(stringResource(R.string.cookies_title), fontSize = 16.sp, color = VistioColors.Accent)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(
+                    "reject" to R.string.cookies_reject,
+                    "accept" to R.string.cookies_accept,
+                    "ask" to R.string.cookies_ask,
+                ).forEach { (mode, label) ->
+                    Chip(
+                        stringResource(label),
+                        onClick = { onCookieMode(mode) },
+                        modifier = focus.modifier("cookies:$mode"),
+                        selected = cookieMode == mode,
+                    )
+                }
             }
         }
         item {
