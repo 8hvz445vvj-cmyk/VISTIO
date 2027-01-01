@@ -11,12 +11,13 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import cz.vistio.domain.OnAir
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Co na kanálu běží. Časy jsou v milisekundách, 0 = neznámé. */
-internal data class StripItem(val name: String, val title: String, val start: Long, val end: Long)
+/** Kanál v liště a co na něm právě běží. */
+internal data class StripItem(val name: String, val show: OnAir?)
 
 /** Lišta kanálů přes spodek obrazu; vybírá se šipkami vlevo a vpravo. */
 internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit) : HorizontalScrollView(context) {
@@ -61,20 +62,20 @@ internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit)
 
     private fun card(item: StripItem): View {
         val now = System.currentTimeMillis()
-        val current = item.title.isNotEmpty() && now < item.end
+        val show = item.show
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(text(item.name, 16f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
-            val title = if (current) item.title else context.getString(R.string.strip_live)
+            val title = show?.title ?: context.getString(R.string.strip_live)
             addView(text(title, 13f, Color.WHITE))
-            if (current) {
+            if (show != null) {
                 val format = SimpleDateFormat("H:mm", Locale.ROOT)
-                val times = "${format.format(Date(item.start))} – ${format.format(Date(item.end))}"
+                val times = "${format.format(Date(show.start))} – ${format.format(Date(show.end))}"
                 addView(text(times, 11f, Color.parseColor("#C5CEDD")))
                 val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 1000
-                    progress = ((now - item.start) * 1000 / maxOf(item.end - item.start, 1)).toInt()
+                    progress = ((now - show.start) * 1000 / maxOf(show.end - show.start, 1)).toInt()
                     progressTintList = ColorStateList.valueOf(Color.parseColor("#2DD4BF"))
                 }
                 addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)))

@@ -21,8 +21,26 @@
     }
   }
 
-  function command(name) {
+  /* Rámec s přehrávačem: obraz na celou plochu a na střed, video se rovnou spustí. */
+  function fill() {
+    if (top) return;
+    if (!document.getElementById('vistio-frame-style')) {
+      var css = document.createElement('style');
+      css.id = 'vistio-frame-style';
+      css.textContent = 'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;' +
+        'overflow:hidden!important}video{width:100%!important;height:100%!important;object-fit:contain!important}';
+      (document.head || document.documentElement).appendChild(css);
+    }
     var v = video();
+    if (v && v.paused && !v.played.length) {
+      var result = v.play();
+      if (result && result.catch) result.catch(function () {});
+    }
+  }
+
+  function command(name) {
+    if (name === 'fill') fill();
+    var v = name === 'fill' ? null : video();
     if (v) {
       if (name === 'toggle') {
         if (v.paused) v.play(); else v.pause();

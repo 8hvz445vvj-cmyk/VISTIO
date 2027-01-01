@@ -29,6 +29,7 @@ import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.OnAir
 import cz.vistio.domain.Programme
 import cz.vistio.domain.ProviderId
+import cz.vistio.domain.Schedule
 import cz.vistio.domain.onAirIndex
 import cz.vistio.player.WebPlayerActivity
 import cz.vistio.player.clearWebData
@@ -52,7 +53,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -91,16 +94,25 @@ fun VistioApp(container: AppContainer, resumes: Int) {
 
     LaunchedEffect(guideUser, resumes) {
         while (true) {
-            val result = HashMap<String, OnAir>()
-            for (channel in repository.channels.filter { it.guideCode != null }) {
-                if (guideUser.isEmpty() && channel.provider == ProviderId.CT) continue
-                val list = programme(channel, LocalDate.now()) ?: continue
-                val live = onAirIndex(list, LocalDateTime.now())
-                val show = list.getOrNull(live) ?: continue
-                val end = list.getOrNull(live + 1)?.start ?: show.start.plusHours(2)
-                result[channel.id] = OnAir(show.title, show.start.millis(), end.millis())
+            // Kanály se načítají současně, ať je program vidět co nejdřív.
+            coroutineScope {
+                repository.channels
+                    .filter { it.guideCode != null && (guideUser.isNotEmpty() || it.provider != ProviderId.CT) }
+                    .forEach { channel ->
+                        launch {
+                            val list = programme(channel, LocalDate.now()) ?: return@launch
+                            val from = maxOf(onAirIndex(list, LocalDateTime.now()), 0)
+                            val shows = list.drop(from).take(30).mapIndexed { i, show ->
+                                val end = list.getOrNull(from + i + 1)?.start ?: show.start.plusHours(2)
+                                OnAir(show.title, show.start.millis(), end.millis())
+                            }
+                            Schedule.shows = Schedule.shows + (channel.id to shows)
+                            Schedule.now(channel.id, System.currentTimeMillis())?.let {
+                                onAir = onAir + (channel.id to it)
+                            }
+                        }
+                    }
             }
-            onAir = result
             delay(60_000)
         }
     }
@@ -110,15 +122,16 @@ fun VistioApp(container: AppContainer, resumes: Int) {
         favorites = favorites,
         history = history,
         nowPlaying = onAir.mapValues { it.value.title },
-        open = { channel, list ->
+        open = { channel, _ ->
+            // Přehrávač dostane všechny kanály, aby byly všechny v liště.
+            val all = repository.channels
             context.startActivity(
                 WebPlayerActivity.channels(
                     context = context,
-                    channels = list,
-                    index = maxOf(list.indexOf(channel), 0),
+                    channels = all,
+                    index = maxOf(all.indexOf(channel), 0),
                     allowedDomains = { repository.allowedDomains(it.provider) },
                     links = { repository.links(it.provider) },
-                    onAir = onAir,
                 ),
             )
         },

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hint_player">OK pauza · ◀ ▶ 15 s · ▼ kanály · podržené OK ukazovátko · podržené Zpět nabídka</string>
     <string name="hint_page">Šipkami skáčete po stránce. Podržené OK zapne ukazovátko, podržené Zpět nabídku.</string>
     <string name="menu_title">Nabídka</string>
     <string name="menu_player">Jen přehrávač</string>
@@ -27,4 +26,6 @@
     <string name="page_error">Stránku se nepodařilo načíst. Zkontrolujte internet.</string>
     <string name="retry">Zkusit znovu</string>
     <string name="back">Zpět</string>
+    <string name="badge_live">ŽIVĚ</string>
+    <string name="loading_stalled">Přehrávač se zatím nenačetl. OK: zobrazit stránku (například kvůli přihlášení) · Zpět: do Vistia</string>
 </resources>

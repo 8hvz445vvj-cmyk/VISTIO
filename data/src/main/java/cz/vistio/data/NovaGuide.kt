@@ -3,6 +3,7 @@ package cz.vistio.data
 import cz.vistio.domain.Programme
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Dnešní program Novy tak, jak je vypsaný na veřejné stránce živého vysílání kanálu.
@@ -12,9 +13,8 @@ class NovaGuide(
     private val download: (String) -> ByteArray,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val cache = HashMap<String, Pair<Long, List<Pair<LocalTime, String>>>>()
+    private val cache = ConcurrentHashMap<String, Pair<Long, List<Pair<LocalTime, String>>>>()
 
-    @Synchronized
     fun load(pageUrl: String, now: LocalDateTime): List<Programme> {
         val cached = cache[pageUrl]?.takeIf { clock() - it.first < CACHE_MS }?.second
         val entries = cached ?: parse(download(pageUrl).toString(Charsets.UTF_8)).also {

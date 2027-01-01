@@ -1,6 +1,20 @@
 (function () {
   if (window.__vistio) return;
-  var filled = null, changed = [], current = null, started = false;
+  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0;
+  var ONLY = 'vistio-only', FILL = 'vistio-fill';
+
+  /* Dokud hraje přehrávač, z webu není vidět nic jiného, ani to, co stránka přidá později. */
+  function dark(on) {
+    if (on && !document.getElementById('vistio-style')) {
+      var css = document.createElement('style');
+      css.id = 'vistio-style';
+      css.textContent = 'html.vistio-only,html.vistio-only body{background:#000!important;overflow:hidden!important}' +
+        'html.vistio-only body *:not(.vistio-fill,.vistio-fill *){visibility:hidden!important}' +
+        'html.vistio-only body .vistio-fill{visibility:visible!important}';
+      (document.head || document.documentElement).appendChild(css);
+    }
+    document.documentElement.classList.toggle(ONLY, on);
+  }
 
   function visible(el) {
     var r = el.getBoundingClientRect(), s = getComputedStyle(el);
@@ -12,12 +26,19 @@
     var q = '[id*="didomi-popup"],[id*="didomi-notice"],#onetrust-banner-sdk,[id^="CybotCookiebot"],' +
       '[id^="sp_message_container"],[class*="cmp-container"],[class*="consent-modal"],' +
       '[aria-modal="true"],input[type="password"]';
-    return Array.prototype.some.call(document.querySelectorAll(q), function (el) {
+    var wasDark = document.documentElement.classList.contains(ONLY);
+    if (wasDark) document.documentElement.classList.remove(ONLY);
+    var result = Array.prototype.some.call(document.querySelectorAll(q), function (el) {
       var r = el.getBoundingClientRect();
       var s = getComputedStyle(el);
-      return r.width > 100 && r.height > 20 && s.display !== 'none' && s.opacity !== '0' &&
-        (s.visibility !== 'hidden' || el.closest('[data-vistio-hidden]'));
+      if (filled && filled.contains(el)) return false;
+      /* Jiná okna než souhlas a přihlášení (soutěže, novinky) zůstanou zakrytá. */
+      if (el.getAttribute('aria-modal') === 'true' && !el.querySelector('input[type="password"]') &&
+        !/(cookie|souhlas|consent|p[řr]ihl[áa]|heslo)/i.test(el.textContent || '')) return false;
+      return r.width > 100 && r.height > 20 && s.display !== 'none' && s.opacity !== '0' && s.visibility !== 'hidden';
     });
+    if (wasDark) document.documentElement.classList.add(ONLY);
+    return result;
   }
 
   /* ---- Automatické odbavení oken ---- */
@@ -118,33 +139,46 @@
   function restore() {
     changed.reverse().forEach(function (c) {
       if (c[1] === null) c[0].removeAttribute('style'); else c[0].setAttribute('style', c[1]);
-      c[0].removeAttribute('data-vistio-hidden');
     });
     changed = [];
+    if (filled) filled.classList.remove(FILL);
     filled = null;
   }
 
   function fill(el) {
-    style(el, { position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh', 'max-width': 'none',
-      'max-height': 'none', margin: '0', padding: '0', 'z-index': '2147483647', background: '#000' });
+    style(el, { position: 'fixed', top: '0', left: '0', right: 'auto', bottom: 'auto', width: '100vw', height: '100vh',
+      'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none', margin: '0', padding: '0', border: '0',
+      transform: 'none', translate: 'none', scale: 'none', 'z-index': '2147483647', background: '#000' });
     Array.prototype.forEach.call(el.querySelectorAll('video'), function (v) {
-      style(v, { width: '100%', height: '100%', 'object-fit': 'contain' });
+      style(v, { position: 'absolute', top: '0', left: '0', width: '100%', height: '100%', 'object-fit': 'contain',
+        transform: 'none', margin: '0' });
     });
     var node = el;
     while (node.parentElement) {
       var parent = node.parentElement;
-      /* Okolí přehrávače se nevykresluje, stránka je pak lehčí. */
-      Array.prototype.forEach.call(parent.children, function (sibling) {
-        if (sibling !== node && !/^(SCRIPT|STYLE|HEAD|LINK|META)$/.test(sibling.tagName)) {
-          style(sibling, { visibility: 'hidden' });
-          sibling.setAttribute('data-vistio-hidden', '');
-        }
-      });
-      style(parent, { transform: 'none', filter: 'none', perspective: 'none', contain: 'none',
-        'z-index': 'auto', overflow: parent === document.body || parent === document.documentElement ? 'hidden' : 'visible' });
+      style(parent, { transform: 'none', translate: 'none', scale: 'none', filter: 'none', perspective: 'none',
+        contain: 'none', opacity: '1', 'z-index': 'auto' });
       node = parent;
     }
+    el.classList.add(FILL);
+    dark(true);
     filled = el;
+    fits = 0;
+  }
+
+  /* Kdyby stránka přehrávač posunula nebo zmenšila, změříme ho a srovnáme na střed. */
+  function fitted() {
+    var r = filled.getBoundingClientRect();
+    var off = Math.abs(r.left) > 2 || Math.abs(r.top) > 2 ||
+      Math.abs(r.width - innerWidth) > 2 || Math.abs(r.height - innerHeight) > 2;
+    if (!off || fits >= 3 || !r.width || !r.height) return true;
+    fits++;
+    var set = function (k, v) { filled.style.setProperty(k, v + 'px', 'important'); };
+    set('width', (parseFloat(filled.style.width) || innerWidth) * innerWidth / r.width);
+    set('height', (parseFloat(filled.style.height) || innerHeight) * innerHeight / r.height);
+    set('left', (parseFloat(filled.style.left) || 0) - r.left);
+    set('top', (parseFloat(filled.style.top) || 0) - r.top);
+    return false;
   }
 
   function targets() {
@@ -175,16 +209,28 @@
     tick: function (wantPlayer, force, cookies) {
       consent(cookies);
       unsupported();
-      if (!wantPlayer) { if (filled) restore(); return 'page'; }
-      if (!force && needsUser()) { if (filled) restore(); return 'user'; }
+      if (!wantPlayer) { restore(); dark(false); return 'page'; }
+      if (!force && needsUser()) { restore(); dark(false); return 'user'; }
       if (!filled || !document.contains(filled)) {
         restore();
         var el = findPlayer();
-        if (!el) return 'page';
+        if (!el) {
+          /* Přehrávač se mění (například po reklamě): chvíli necháme černo, web neukazujeme. */
+          if (!lostSince) lostSince = Date.now();
+          if (Date.now() - lostSince > 8000) dark(false);
+          return 'page';
+        }
         mark(null);
         fill(el);
       }
-      return playing() ? 'ready' : 'player';
+      lostSince = 0;
+      /* Přehrávači v rámci řekneme, ať obraz vyplní a vycentruje. */
+      if (filled.tagName === 'IFRAME' && filled.contentWindow) {
+        filled.contentWindow.postMessage({ vistio: 'cmd', name: 'fill' }, '*');
+      }
+      var play = playing();
+      if (!fitted()) return 'fitting';
+      return play ? 'ready' : 'player';
     },
     /* Skok na nejbližší prvek ve směru šipky. */
     move: function (direction) {

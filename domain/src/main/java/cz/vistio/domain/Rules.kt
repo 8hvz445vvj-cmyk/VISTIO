@@ -13,6 +13,15 @@ data class Programme(
 /** Právě běžící pořad se začátkem a koncem v milisekundách. */
 data class OnAir(val title: String, val start: Long, val end: Long)
 
+/** Program kanálů, který aplikace průběžně stahuje a přehrávač z něj čte. */
+object Schedule {
+    @Volatile
+    var shows: Map<String, List<OnAir>> = emptyMap()
+
+    fun now(channelId: String, time: Long): OnAir? =
+        shows[channelId]?.firstOrNull { time >= it.start && time < it.end }
+}
+
 /** Pořad, který právě běží, nebo -1. */
 fun onAirIndex(programmes: List<Programme>, now: LocalDateTime): Int =
     programmes.indexOfLast { !it.start.isAfter(now) }
