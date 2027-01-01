@@ -3,6 +3,7 @@ package cz.vistio.data
 import cz.vistio.domain.isAllowedPage
 import cz.vistio.providers.allProviders
 import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,9 @@ class ContentRepositoryTest {
             assertTrue(it.pageUrl, isAllowedPage(it.pageUrl, repository.allowedDomains(it.provider)))
         }
         repository.providerInfos().forEach { info ->
+            repository.links(info.id).forEach {
+                assertTrue(it.url, isAllowedPage(it.url, repository.allowedDomains(info.id)))
+            }
             repository.programmeUrl(info.id)?.let {
                 assertTrue(it, isAllowedPage(it, repository.allowedDomains(info.id)))
             }
@@ -36,6 +40,22 @@ class ContentRepositoryTest {
         assertEquals(listOf("Večerní film", "Noční pořad"), list.map { it.title })
         assertEquals("Popis", list[0].detail)
         assertEquals(31, list[1].start.dayOfMonth)
+    }
+
+    @Test
+    fun readsNovaProgrammeFromChannelPage() {
+        val html = """<h1>Sledujte živě: Nova</h1>
+            <div><span>23:30 - 01:00</span><h3>Film &amp; spol.</h3></div>
+            <div><span>01:00</span><h3><a>Noční  zprávy</a></h3></div>
+            <script>"05:00"</script><h2>Další živá vysílání</h2><span>02:00</span><h3>Jiný kanál</h3>"""
+        val list = NovaGuide.schedule(NovaGuide.parse(html), LocalDateTime.of(2026, 12, 31, 0, 15))
+        assertEquals(listOf("Film & spol.", "Noční zprávy"), list.map { it.title })
+        assertEquals(30, list[0].start.dayOfMonth)
+        assertEquals(31, list[1].start.dayOfMonth)
+
+        val timeAfter = "<h1>x</h1><h3>A</h3><p>10:00</p><h3>B</h3><p>11:00</p>"
+        assertEquals(listOf("A", "B"), NovaGuide.parse(timeAfter).map { it.second })
+        assertTrue(NovaGuide.schedule(NovaGuide.parse(timeAfter), LocalDateTime.of(2026, 1, 1, 20, 0)).isEmpty())
     }
 
     @Test

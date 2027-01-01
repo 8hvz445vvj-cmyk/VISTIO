@@ -21,4 +21,5 @@ dependencies {
     implementation(project(":storage"))
     implementation(libs.activity)
     implementation(libs.core)
+    implementation(libs.webkit)
 }

@@ -41,7 +41,7 @@
     <string name="guide_loading">Načítám program…</string>
     <string name="guide_error">Program se nepodařilo načíst. Zkontrolujte připojení a jméno uživatele.</string>
     <string name="guide_on_air">● Právě běží: %1$s</string>
-    <string name="guide_setup">Program ČT se zobrazí přímo tady. Potřebuje vaše vlastní jméno ze zdarma registrace na ceskatelevize.cz/xml/tv-program. Pro Novu a Primu otevřete program na jejich webu.</string>
+    <string name="guide_setup">Program ČT se zobrazí přímo tady. Potřebuje vaše vlastní jméno ze zdarma registrace na ceskatelevize.cz/xml/tv-program. Program Novy funguje bez registrace, program Primy je na jejím webu.</string>
     <string name="guide_user">Jméno: %1$s</string>
     <string name="guide_save">Uložit</string>
     <string name="guide_web_nova">Program Novy (web)</string>
@@ -72,4 +72,10 @@
     <string name="cookies_reject">Odmítat volitelné</string>
     <string name="cookies_accept">Přijímat</string>
     <string name="cookies_ask">Ptát se mě</string>
+    <string name="guide_show_nova">Zobrazit program Novy</string>
+    <string name="guide_error_nova">Program Novy se nepodařilo načíst. Zkontrolujte připojení.</string>
+    <string name="guide_only_today">Na tento den program není. Nova zveřejňuje na stránce kanálu jen dnešek.</string>
+    <string name="menu_shows">Pořady</string>
+    <string name="shows_description">Pořady a účet na webech stanic. Videa Novy se otevřou rovnou v přehrávači.</string>
+    <string name="press_back_again">Dalším stisknutím Zpět aplikaci zavřete</string>
 </resources>

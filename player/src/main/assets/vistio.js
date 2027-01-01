@@ -74,7 +74,8 @@
     var videos = filled ? filled.querySelectorAll('video') : [];
     if (filled && filled.tagName === 'VIDEO') videos = [filled];
     var video = videos[0];
-    if (!video) return false;
+    /* Video v rámci z jiné domény hlásí stav skript frame.js. */
+    if (!video) return !!(filled && window.__vistioPlaying);
     if (!video.paused && video.readyState > 2) { started = true; return true; }
     /* Spouštíme jen před prvním přehráním, pozdější pauzu necháme být. */
     if (!started && video.paused) {
@@ -91,8 +92,9 @@
       if (r.width < 240 || r.height < 135) return;
       var ratio = r.width / r.height;
       var named = /play|embed|video|live/i.test((el.src || '') + ' ' + el.id + ' ' + el.className);
-      if (el.tagName === 'IFRAME' && (!named || ratio < 1.2 || ratio > 2.6)) return;
-      var value = r.width * r.height * (el.tagName === 'VIDEO' ? 4 : 1);
+      var known = !!el.__vistioVideo;
+      if (el.tagName === 'IFRAME' && !known && (!named || ratio < 1.2 || ratio > 2.6)) return;
+      var value = r.width * r.height * (el.tagName === 'VIDEO' ? 4 : known ? 3 : 1);
       if (value > score) { best = el; score = value; }
     });
     if (!best) return null;

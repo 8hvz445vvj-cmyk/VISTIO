@@ -46,6 +46,7 @@ private val entries = listOf(
     MenuEntry(Section.HOME, R.string.menu_home, R.drawable.ic_home),
     MenuEntry(Section.SEARCH, R.string.menu_search, R.drawable.ic_search),
     MenuEntry(Section.GUIDE, R.string.menu_guide, R.drawable.ic_guide),
+    MenuEntry(Section.SHOWS, R.string.menu_shows, R.drawable.ic_shows),
     MenuEntry(Section.CATEGORIES, R.string.menu_categories, R.drawable.ic_categories),
     MenuEntry(Section.FAVORITES, R.string.menu_favorites, R.drawable.ic_star),
     MenuEntry(Section.HISTORY, R.string.menu_history, R.drawable.ic_history),

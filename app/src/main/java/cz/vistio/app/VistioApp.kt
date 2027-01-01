@@ -1,5 +1,7 @@
 package cz.vistio.app
 
+import android.app.Activity
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -12,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,7 +26,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import cz.vistio.domain.LiveChannel
+import cz.vistio.domain.OnAir
 import cz.vistio.domain.Programme
+import cz.vistio.domain.ProviderId
 import cz.vistio.domain.onAirIndex
 import cz.vistio.player.WebPlayerActivity
 import cz.vistio.player.clearWebData
@@ -41,10 +46,13 @@ import cz.vistio.ui.screens.HistoryScreen
 import cz.vistio.ui.screens.HomeScreen
 import cz.vistio.ui.screens.SearchScreen
 import cz.vistio.ui.screens.SettingsScreen
+import cz.vistio.ui.screens.ShowsScreen
 import cz.vistio.ui.theme.VistioColors
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -55,7 +63,8 @@ fun VistioApp(container: AppContainer, resumes: Int) {
     var section by rememberSaveable { mutableStateOf(Section.HOME) }
     var changes by remember { mutableIntStateOf(0) }
     var menuFocused by remember { mutableStateOf(false) }
-    var nowPlaying by remember { mutableStateOf(emptyMap<String, String>()) }
+    var onAir by remember { mutableStateOf(emptyMap<String, OnAir>()) }
+    var lastBack by remember { mutableLongStateOf(0L) }
     val menuRequester = remember { FocusRequester() }
     val screenStates = rememberSaveableStateHolder()
     val touchUi = LocalTouchUi.current
@@ -66,33 +75,51 @@ fun VistioApp(container: AppContainer, resumes: Int) {
 
     val programme: suspend (LiveChannel, LocalDate) -> List<Programme>? = { channel, date ->
         val code = channel.guideCode
-        if (code == null) {
-            null
-        } else {
-            withContext(Dispatchers.IO) { runCatching { container.guide.load(guideUser, code, date) }.getOrNull() }
+        when {
+            code == null -> null
+            // Nova vypisuje na stránce kanálu jen dnešní program.
+            code.startsWith("nova:") -> if (date != LocalDate.now()) {
+                emptyList()
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCatching { container.novaGuide.load(channel.pageUrl, LocalDateTime.now()) }.getOrNull()
+                }
+            }
+            else -> withContext(Dispatchers.IO) { runCatching { container.guide.load(guideUser, code, date) }.getOrNull() }
         }
     }
 
     LaunchedEffect(guideUser, resumes) {
-        if (guideUser.isEmpty()) return@LaunchedEffect
-        val result = HashMap<String, String>()
-        for (channel in repository.channels.filter { it.guideCode != null }) {
-            val list = programme(channel, LocalDate.now()) ?: continue
-            list.getOrNull(onAirIndex(list, LocalDateTime.now()))?.let { result[channel.id] = it.title }
+        while (true) {
+            val result = HashMap<String, OnAir>()
+            for (channel in repository.channels.filter { it.guideCode != null }) {
+                if (guideUser.isEmpty() && channel.provider == ProviderId.CT) continue
+                val list = programme(channel, LocalDate.now()) ?: continue
+                val live = onAirIndex(list, LocalDateTime.now())
+                val show = list.getOrNull(live) ?: continue
+                val end = list.getOrNull(live + 1)?.start ?: show.start.plusHours(2)
+                result[channel.id] = OnAir(show.title, show.start.millis(), end.millis())
+            }
+            onAir = result
+            delay(60_000)
         }
-        nowPlaying = result
     }
 
     val data = Channels(
         all = repository.channels,
         favorites = favorites,
         history = history,
-        nowPlaying = nowPlaying,
+        nowPlaying = onAir.mapValues { it.value.title },
         open = { channel, list ->
             context.startActivity(
-                WebPlayerActivity.channels(context, list, maxOf(list.indexOf(channel), 0)) {
-                    repository.allowedDomains(it.provider)
-                },
+                WebPlayerActivity.channels(
+                    context = context,
+                    channels = list,
+                    index = maxOf(list.indexOf(channel), 0),
+                    allowedDomains = { repository.allowedDomains(it.provider) },
+                    links = { repository.links(it.provider) },
+                    onAir = onAir,
+                ),
             )
         },
         toggleFavorite = {
@@ -108,6 +135,16 @@ fun VistioApp(container: AppContainer, resumes: Int) {
     BackHandler(enabled = section != Section.HOME) { section = Section.HOME }
     BackHandler(enabled = !touchUi && section == Section.HOME && !menuFocused) {
         runCatching { menuRequester.requestFocus() }
+    }
+    // Ukončení až druhým stisknutím Zpět.
+    BackHandler(enabled = section == Section.HOME && (touchUi || menuFocused)) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastBack < 2_000) {
+            (context as? Activity)?.finish()
+        } else {
+            lastBack = now
+            Toast.makeText(context, R.string.press_back_again, Toast.LENGTH_SHORT).show()
+        }
     }
 
     val screen: @Composable () -> Unit = {
@@ -135,6 +172,20 @@ fun VistioApp(container: AppContainer, resumes: Int) {
                         },
                     ),
                     autoFocus = autoFocus,
+                )
+                Section.SHOWS -> ShowsScreen(
+                    providers = repository.providerInfos().map { it.id to repository.links(it.id) },
+                    autoFocus = autoFocus,
+                    open = { provider, link ->
+                        context.startActivity(
+                            WebPlayerActivity.page(
+                                context,
+                                link.url,
+                                repository.allowedDomains(provider),
+                                repository.links(provider),
+                            ),
+                        )
+                    },
                 )
                 Section.CATEGORIES -> CategoriesScreen(data, autoFocus)
                 Section.FAVORITES -> FavoritesScreen(data, autoFocus, goHome)
@@ -187,3 +238,5 @@ fun VistioApp(container: AppContainer, resumes: Int) {
         }
     }
 }
+
+private fun LocalDateTime.millis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

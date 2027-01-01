@@ -28,6 +28,9 @@ data class LiveChannel(
     val guideCode: String? = null,
 )
 
+/** Odkaz na část webu stanice (pořady, účet). */
+data class ProviderLink(val title: String, val url: String)
+
 interface Provider {
     val info: ProviderInfo
     val liveChannels: List<LiveChannel>
@@ -37,4 +40,5 @@ interface Provider {
 
     /** Oficiální stránka s TV programem, pokud ji stanice má. */
     val programmeUrl: String?
+    val links: List<ProviderLink>
 }

@@ -10,6 +10,9 @@ data class Programme(
     val detail: String,
 )
 
+/** Právě běžící pořad se začátkem a koncem v milisekundách. */
+data class OnAir(val title: String, val start: Long, val end: Long)
+
 /** Pořad, který právě běží, nebo -1. */
 fun onAirIndex(programmes: List<Programme>, now: LocalDateTime): Int =
     programmes.indexOfLast { !it.start.isAfter(now) }

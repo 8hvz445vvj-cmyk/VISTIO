@@ -62,8 +62,14 @@ fun GuideScreen(data: Channels, guide: GuideActions, autoFocus: Boolean) {
     val focus = rememberFocusMemory(defaultKey = "channel:$selectedId", autoFocus = autoFocus)
     val channel = withGuide.firstOrNull { it.id == selectedId } ?: return
 
-    if (editing || guide.user.isEmpty()) {
-        GuideSetup(guide, data, focus) { editing = false }
+    val needsUser = !channel.guideCode.orEmpty().startsWith("nova:")
+    if (editing || (needsUser && guide.user.isEmpty())) {
+        GuideSetup(guide, data, focus, onSelect = {
+            selectedId = it
+            editing = false
+        }) {
+            editing = false
+        }
         return
     }
 
@@ -104,7 +110,8 @@ fun GuideScreen(data: Channels, guide: GuideActions, autoFocus: Boolean) {
         val (done, programmes) = result
         when {
             !done -> Message(stringResource(R.string.guide_loading))
-            programmes == null -> Message(stringResource(R.string.guide_error))
+            programmes == null -> Message(stringResource(if (needsUser) R.string.guide_error else R.string.guide_error_nova))
+            programmes.isEmpty() -> Message(stringResource(R.string.guide_only_today))
             else -> ProgrammeList(programmes, channel, data, focus)
         }
     }
@@ -166,7 +173,13 @@ private fun WebGuideChips(guide: GuideActions, data: Channels, focus: FocusMemor
 }
 
 @Composable
-private fun GuideSetup(guide: GuideActions, data: Channels, focus: FocusMemory, onDone: () -> Unit) {
+private fun GuideSetup(
+    guide: GuideActions,
+    data: Channels,
+    focus: FocusMemory,
+    onSelect: (String) -> Unit,
+    onDone: () -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf(guide.user) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -175,6 +188,12 @@ private fun GuideSetup(guide: GuideActions, data: Channels, focus: FocusMemory, 
     ) {
         item { ScreenHeader(stringResource(R.string.menu_guide), stringResource(R.string.guide_setup)) }
         item { WebGuideChips(guide, data, focus) }
+        data.all.firstOrNull { it.id == "nova-nova" }?.let { nova ->
+            item {
+                Chip(stringResource(R.string.guide_show_nova), onClick = { onSelect(nova.id) },
+                    modifier = focus.modifier("nova-guide"))
+            }
+        }
         item { Text(stringResource(R.string.guide_user, name), fontSize = 18.sp) }
         item { Keyboard(name, { name = it.trim() }, focus, Modifier.width(420.dp)) }
         item {
