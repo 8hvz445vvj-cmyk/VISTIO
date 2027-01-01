@@ -1,6 +1,6 @@
 (function () {
   if (window.__vistio) return;
-  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0;
+  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0, quiet = 0;
   var ONLY = 'vistio-only', FILL = 'vistio-fill';
 
   /* Dokud hraje přehrávač, z webu není vidět nic jiného, ani to, co stránka přidá později. */
@@ -9,7 +9,8 @@
       var css = document.createElement('style');
       css.id = 'vistio-style';
       css.textContent = 'html.vistio-only,html.vistio-only body{background:#000!important;overflow:hidden!important}' +
-        'html.vistio-only body *:not(.vistio-fill,.vistio-fill *){visibility:hidden!important}' +
+        'html.vistio-only body *:not(.vistio-fill,.vistio-fill *){visibility:hidden!important;' +
+        'animation:none!important;transition:none!important}' +
         'html.vistio-only body .vistio-fill{visibility:visible!important}';
       (document.head || document.documentElement).appendChild(css);
     }
@@ -91,19 +92,47 @@
     });
   }
 
+  function ownVideos() {
+    if (!filled) return [];
+    return filled.tagName === 'VIDEO' ? [filled] : Array.prototype.slice.call(filled.querySelectorAll('video'));
+  }
+
+  /* Hraje = obraz se opravdu hýbe. Samotné načtení přehrávače nestačí. */
   function playing() {
-    var videos = filled ? filled.querySelectorAll('video') : [];
-    if (filled && filled.tagName === 'VIDEO') videos = [filled];
-    var video = videos[0];
-    /* Video v rámci z jiné domény hlásí stav skript frame.js. */
-    if (!video) return !!(filled && window.__vistioPlaying);
-    if (!video.paused && video.readyState > 2) { started = true; return true; }
-    /* Spouštíme jen před prvním přehráním, pozdější pauzu necháme být. */
-    if (!started && video.paused) {
-      var result = video.play();
+    var own = ownVideos(), active = false;
+    Array.prototype.forEach.call(document.querySelectorAll('video'), function (v) {
+      var mine = own.indexOf(v) >= 0;
+      if (v.paused || v.readyState < 3 || (!mine && (v.muted || v.offsetWidth <= 200))) return;
+      /* Kanál jste otevřeli sami, takže se zapne i zvuk. Jen jednou, pozdější ztlumení platí. */
+      if (mine && !v.__vistioSound) {
+        v.__vistioSound = true;
+        v.muted = false;
+      }
+      if (v.__vistioFrom === undefined) v.__vistioFrom = v.currentTime;
+      else if (v.currentTime > v.__vistioFrom + 0.2) active = true;
+    });
+    if (!active && own.length && !started && own[0].paused) {
+      var result = own[0].play();
       if (result && result.catch) result.catch(function () {});
     }
-    return started;
+    /* Přehrávač v rámci z jiné domény hlásí přehrávání přes frame.js. */
+    if (!own.length) active = !!(filled && window.__vistioPlaying);
+    if (active && !started) {
+      started = true;
+      /* Ozdobné smyčky mimo přehrávač jen zatěžují procesor. */
+      Array.prototype.forEach.call(document.querySelectorAll('video[loop]'), function (v) {
+        if (v.muted && own.indexOf(v) < 0) v.pause();
+      });
+    }
+    return active;
+  }
+
+  /* Když už hraje, stránku dál neprohledáváme. */
+  function running() {
+    if (!started || !filled || !document.contains(filled)) return false;
+    var own = ownVideos();
+    if (own.length) return own.some(function (v) { return !v.paused; });
+    return ++quiet % 5 !== 0;
   }
 
   function findPlayer() {
@@ -141,6 +170,7 @@
       if (c[1] === null) c[0].removeAttribute('style'); else c[0].setAttribute('style', c[1]);
     });
     changed = [];
+    started = false;
     if (filled) filled.classList.remove(FILL);
     filled = null;
   }
@@ -162,6 +192,9 @@
     }
     el.classList.add(FILL);
     dark(true);
+    Array.prototype.forEach.call(el.tagName === 'VIDEO' ? [el] : el.querySelectorAll('video'), function (v) {
+      delete v.__vistioFrom;
+    });
     filled = el;
     fits = 0;
   }
@@ -202,11 +235,12 @@
   window.__vistio = {
     /*
      * "ready"  přehrávač vyplňuje obrazovku a hraje
-     * "player" vyplňuje obrazovku, stav přehrávání nejde zjistit (vnořený rámec)
+     * "player" vyplňuje obrazovku, ale ještě nehraje
      * "user"   stránka potřebuje uživatele (přihlášení, souhlas)
      * "page"   přehrávač zatím není
      */
     tick: function (wantPlayer, force, cookies) {
+      if (wantPlayer && !force && running()) return 'ready';
       consent(cookies);
       unsupported();
       if (!wantPlayer) { restore(); dark(false); return 'page'; }
@@ -215,9 +249,9 @@
         restore();
         var el = findPlayer();
         if (!el) {
-          /* Přehrávač se mění (například po reklamě): chvíli necháme černo, web neukazujeme. */
+          /* Web se nevykresluje už během hledání. Když přehrávač dlouho není, stránku ukážeme. */
           if (!lostSince) lostSince = Date.now();
-          if (Date.now() - lostSince > 8000) dark(false);
+          dark(Date.now() - lostSince <= 8000);
           return 'page';
         }
         mark(null);

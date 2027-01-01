@@ -27,5 +27,5 @@
     <string name="retry">Zkusit znovu</string>
     <string name="back">Zpět</string>
     <string name="badge_live">ŽIVĚ</string>
-    <string name="loading_stalled">Přehrávač se zatím nenačetl. OK: zobrazit stránku (například kvůli přihlášení) · Zpět: do Vistia</string>
+    <string name="loading_stalled">Přehrávání se zatím nespustilo. OK: zobrazit, co je na stránce (například přihlášení) · Zpět: do Vistia</string>
 </resources>

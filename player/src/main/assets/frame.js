@@ -32,6 +32,10 @@
       (document.head || document.documentElement).appendChild(css);
     }
     var v = video();
+    if (v && !v.paused && !v.__vistioSound) {
+      v.__vistioSound = true;
+      v.muted = false;
+    }
     if (v && v.paused && !v.played.length) {
       var result = v.play();
       if (result && result.catch) result.catch(function () {});
@@ -70,14 +74,25 @@
   document.addEventListener('timeupdate', function (e) {
     var v = e.target;
     if (!v.seeking) v.__vistioMax = Math.max(v.__vistioMax || 0, v.currentTime);
+    /* Hlásíme až skutečný pohyb obrazu, se zvukem nebo v rámci přehrávače. */
+    if (top || v.__vistioSent || v.paused || v.clientWidth <= 200) return;
+    if (v.muted && !document.getElementById('vistio-frame-style')) return;
+    if (v.__vistioFrom === undefined) v.__vistioFrom = v.currentTime;
+    else if (v.currentTime > v.__vistioFrom + 0.2) {
+      v.__vistioSent = true;
+      up({ vistio: 'has' });
+      up({ vistio: 'playing' });
+    }
   }, true);
-  document.addEventListener('emptied', function (e) { e.target.__vistioMax = 0; }, true);
+  document.addEventListener('emptied', function (e) {
+    e.target.__vistioMax = 0;
+    e.target.__vistioSent = false;
+    delete e.target.__vistioFrom;
+  }, true);
   ['loadedmetadata', 'playing'].forEach(function (type) {
     document.addEventListener(type, function (e) {
       var v = e.target;
-      if (v.tagName !== 'VIDEO' || v.clientWidth <= 200) return;
-      if (!top) up({ vistio: 'has' });
-      if (type === 'playing') up({ vistio: 'playing' });
+      if (!top && v.tagName === 'VIDEO' && v.clientWidth > 200) up({ vistio: 'has' });
     }, true);
   });
 

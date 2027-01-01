@@ -93,6 +93,8 @@ class WebPlayerActivity : ComponentActivity() {
     /** Dokud se nezobrazí nová stránka, stav té staré se ignoruje. */
     private var awaitingPage = false
     private var slowPoll = false
+    /** Klepnutí na tlačítko přehrát, když se přehrávač nespustí sám (jednou na kanál). */
+    private var startTapped = false
     /** Na stránce kanálu se nestahují její vlastní obrázky a písma (čte i síťové vlákno). */
     @Volatile
     private var skipExtras = false
@@ -256,6 +258,7 @@ class WebPlayerActivity : ComponentActivity() {
         loadingSince = SystemClock.uptimeMillis()
         stateSince = loadingSince
         lastState = ""
+        startTapped = false
         restartPoll()
     }
 
@@ -272,7 +275,7 @@ class WebPlayerActivity : ComponentActivity() {
         loading?.dismiss()
     }
 
-    /** Clonu s názvem kanálu odkryjeme, až přehrávač vyplní obrazovku. */
+    /** Clonu s názvem kanálu odkryjeme, až když se opravdu přehrává. */
     private fun updateLoading(state: String) {
         val now = SystemClock.uptimeMillis()
         if (state != lastState) {
@@ -283,13 +286,30 @@ class WebPlayerActivity : ComponentActivity() {
         if (cover.visibility != View.VISIBLE) return
         val steady = now - stateSince
         val done = (state == "ready" && steady >= SETTLE_MS) ||
-            (state == "player" && steady > PLAYER_GRACE_MS) ||
-            (state == "user" && steady > USER_GRACE_MS)
+            (state == "user" && steady > USER_GRACE_MS) ||
+            // Starý WebView přehrávání v rámci nepozná, tam stačí roztažený přehrávač.
+            (!frameControl && state == "player" && steady > PLAYER_GRACE_MS)
         if (done) {
             if (state == "user") skipExtras = false
             hideLoading()
-        } else if (!cover.stalled && now - loadingSince > LOADING_LIMIT_MS) {
-            if (state == "player" || state == "fitting") hideLoading() else cover.stall()
+            return
+        }
+        if (state == "player" && steady > START_TAP_MS && !startTapped) {
+            startTapped = true
+            tapPlayer()
+        }
+        if (!cover.stalled && now - loadingSince > LOADING_LIMIT_MS) cover.stall()
+    }
+
+    /** Klepne přímo do stránky pod clonou. */
+    private fun tapPlayer() {
+        val web = webView ?: return
+        val time = SystemClock.uptimeMillis()
+        listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 60L).forEach { (action, delay) ->
+            val motion = MotionEvent.obtain(time, time + delay, action, web.width / 2f, web.height / 2f, 0)
+            motion.source = InputDevice.SOURCE_TOUCHSCREEN
+            web.dispatchTouchEvent(motion)
+            motion.recycle()
         }
     }
 
@@ -838,13 +858,14 @@ class WebPlayerActivity : ComponentActivity() {
         private const val DOUBLE_PRESS_MS = 600L
         private const val COMMAND_ANSWER_MS = 500L
         private const val STATE_INDEX = "index"
-        private const val POLL_MS = 2_000L
-        private const val SETTLE_MS = 300L
+        private const val POLL_MS = 3_000L
+        private const val SETTLE_MS = 500L
+        private const val START_TAP_MS = 5_000L
         private val SKIPPED = listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".woff", ".woff2")
-        private const val FAST_POLL_MS = 250L
+        private const val FAST_POLL_MS = 300L
         private const val PLAYER_GRACE_MS = 5_000L
-        private const val USER_GRACE_MS = 1_500L
-        private const val LOADING_LIMIT_MS = 20_000L
+        private const val USER_GRACE_MS = 3_000L
+        private const val LOADING_LIMIT_MS = 25_000L
 
         /** Živé kanály: jen přehrávač, mezi kanály se přepíná v liště. */
         fun channels(
