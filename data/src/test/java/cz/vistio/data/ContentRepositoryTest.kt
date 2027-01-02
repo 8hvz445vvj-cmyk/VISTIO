@@ -69,6 +69,19 @@ class ContentRepositoryTest {
         assertTrue(WebGuide.parsePrima("<p>nic</p>").isEmpty())
     }
 
+    // Sestaveno podle textu stránky, skutečné HTML webu ČT ověřeno nebylo.
+    @Test
+    fun readsCtProgrammeFromWeb() {
+        val html = """<span>06:00</span><span>12:00</span>
+            <h2>Ráno od 06:00 na ČT1</h2>
+            <div><span>06:00</span><h3>Ranní film</h3><p>Popis.</p><p>28 minut ST 4:3</p></div>
+            <div><span>6:30</span><h3>Zprávy</h3></div>
+            <h2>Ráno od 06:00 na ČT :D</h2><div><span>07:00</span><h3>Pohádka</h3></div>"""
+        val page = WebGuide.parseCt(html)
+        assertEquals(listOf("Ranní film", "Zprávy"), page["ct1"]!!.map { it.second })
+        assertEquals(listOf("Pohádka"), page["ct5"]!!.map { it.second })
+    }
+
     @Test
     fun guideIsCached() {
         var downloads = 0

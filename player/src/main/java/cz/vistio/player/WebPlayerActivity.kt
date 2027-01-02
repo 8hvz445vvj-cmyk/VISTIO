@@ -1,5 +1,6 @@
 package cz.vistio.player
 
+import android.graphics.Bitmap
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
@@ -528,6 +529,10 @@ class WebPlayerActivity : ComponentActivity() {
     }
 
     private val chrome = object : WebChromeClient() {
+        // Bez tohoto WebView roztáhne přes celou obrazovku svůj šedý obrázek s tlačítkem „přehrát“.
+        override fun getDefaultVideoPoster(): Bitmap =
+            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
             if (fullscreenView != null) {
                 callback.onCustomViewHidden()
@@ -800,11 +805,11 @@ class WebPlayerActivity : ComponentActivity() {
         private const val COMMAND_ANSWER_MS = 500L
         private const val STATE_INDEX = "index"
         private const val POLL_MS = 3_000L
-        private const val SETTLE_MS = 200L
+        private const val SETTLE_MS = 3_500L
         private const val FAST_POLL_MS = 250L
-        private const val PLAYER_GRACE_MS = 7_000L
-        private const val USER_GRACE_MS = 3_000L
-        private const val LOADING_LIMIT_MS = 18_000L
+        private const val PLAYER_GRACE_MS = 25_000L
+        private const val USER_GRACE_MS = 8_000L
+        private const val LOADING_LIMIT_MS = 45_000L
 
         /** Živé kanály: jen přehrávač, mezi kanály se přepíná v liště. */
         fun channels(

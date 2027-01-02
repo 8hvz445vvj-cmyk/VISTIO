@@ -67,7 +67,7 @@
     <string name="shows_description">Pořady a účet na webech stanic. Videa Novy se otevřou rovnou v přehrávači.</string>
     <string name="press_back_again">Dalším stisknutím Zpět aplikaci zavřete</string>
     <string name="guide_change_user">Jméno pro program ČT</string>
-    <string name="guide_setup">Program ČT potřebuje vaše vlastní jméno ze zdarma registrace na ceskatelevize.cz/xml/tv-program. Program Novy a Primy funguje bez registrace.</string>
+    <string name="guide_setup">Zítřejší program ČT potřebuje vaše vlastní jméno ze zdarma registrace na ceskatelevize.cz/xml/tv-program. Program Novy a Primy funguje bez registrace.</string>
     <string name="guide_web">Program otevřete na webu stanice ›</string>
     <string name="guide_need_name">Zadat jméno pro program ČT ›</string>
     <string name="guide_none">Program není k dispozici</string>

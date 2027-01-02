@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.OnAir
 import cz.vistio.domain.Programme
-import cz.vistio.domain.ProviderId
 import cz.vistio.domain.Schedule
 import cz.vistio.domain.onAirIndex
 import cz.vistio.player.WebPlayerActivity
@@ -93,7 +92,21 @@ fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
                 }
             }
         } else {
-            withContext(Dispatchers.IO) { runCatching { container.guide.load(guideUser, code, date) }.getOrNull() }
+            withContext(Dispatchers.IO) {
+                // S registrovaným jménem oficiální XML, jinak dnešní program z webu ČT.
+                val official = if (guideUser.isEmpty()) {
+                    null
+                } else {
+                    runCatching { container.guide.load(guideUser, code, date) }.getOrNull()
+                }
+                official ?: if (date != LocalDate.now()) {
+                    null
+                } else {
+                    runCatching {
+                        container.webGuide.load("ctweb:$code", CT_PROGRAMME, LocalDateTime.now())
+                    }.getOrNull()
+                }
+            }
         }
     }
 
@@ -102,7 +115,7 @@ fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
             // Kanály se načítají současně, ať je program vidět co nejdřív.
             coroutineScope {
                 repository.channels
-                    .filter { it.guideCode != null && (guideUser.isNotEmpty() || it.provider != ProviderId.CT) }
+                    .filter { it.guideCode != null }
                     .forEach { channel ->
                         launch {
                             val list = programme(channel, LocalDate.now()) ?: return@launch
@@ -265,5 +278,7 @@ fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
         }
     }
 }
+
+private const val CT_PROGRAMME = "https://www.ceskatelevize.cz/tv-program/"
 
 private fun LocalDateTime.millis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

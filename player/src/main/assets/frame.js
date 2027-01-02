@@ -12,7 +12,7 @@
   /* Zprávy o stavu putují nahoru k hlavní stránce. */
   function up(message, child) {
     if (!top) { parent.postMessage(message, '*'); return; }
-    if (message.vistio === 'playing') window.__vistioPlaying = true;
+    if (message.vistio === 'playing') window.__vistioPlaying = Date.now();
     if (message.vistio === 'state') window.__vistioState = message.value;
     if (message.vistio === 'has' && child) {
       Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (f) {
@@ -100,18 +100,19 @@
     var v = e.target;
     if (!v.seeking) v.__vistioMax = Math.max(v.__vistioMax || 0, v.currentTime);
     /* Hlásíme až skutečný pohyb obrazu, se zvukem nebo v rámci přehrávače. */
-    if (top || v.__vistioSent || v.paused || v.clientWidth <= 200) return;
+    /* Hlásíme průběžně (nejvýš dvakrát za vteřinu), ať je poznat i zaseknutí. */
+    if (top || v.paused || v.clientWidth <= 200 || Date.now() - (v.__vistioSent || 0) < 500) return;
     if (v.muted && !document.getElementById('vistio-frame-style')) return;
     if (v.__vistioFrom === undefined) v.__vistioFrom = v.currentTime;
     else if (v.currentTime > v.__vistioFrom + 0.2) {
-      v.__vistioSent = true;
+      v.__vistioSent = Date.now();
       up({ vistio: 'has' });
       up({ vistio: 'playing' });
     }
   }, true);
   document.addEventListener('emptied', function (e) {
     e.target.__vistioMax = 0;
-    e.target.__vistioSent = false;
+    e.target.__vistioSent = 0;
     delete e.target.__vistioFrom;
     delete e.target.__vistioSeen;
   }, true);

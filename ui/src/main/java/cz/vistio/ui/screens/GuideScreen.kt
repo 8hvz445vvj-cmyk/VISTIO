@@ -139,7 +139,7 @@ private fun GuideRow(
             ) {
                 if (shows.isEmpty()) {
                     item {
-                        val needsName = ct && guide.user.isEmpty()
+                        val needsName = ct && tomorrow && guide.user.isEmpty()
                         val web = !ct
                         FocusCard(
                             onClick = {

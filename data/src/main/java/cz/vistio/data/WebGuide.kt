@@ -17,6 +17,7 @@ class WebGuide(
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Pair<LocalTime, String>>>>()
 
     fun load(code: String, pageUrl: String, now: LocalDateTime): List<Programme> {
+        if (code.startsWith("ctweb:")) return schedule(loadCt(code.removePrefix("ctweb:"), pageUrl), now)
         val cached = cache[pageUrl]?.takeIf { clock() - it.first < CACHE_MS }?.second
         val entries = cached ?: download(pageUrl).toString(Charsets.UTF_8).let { html ->
             if (code.startsWith("prima:")) parsePrima(html) else parse(html)
@@ -25,6 +26,16 @@ class WebGuide(
             cache[pageUrl] = clock() to it
         }
         return schedule(entries, now)
+    }
+
+    private var ctPage: Pair<Long, Map<String, List<Pair<LocalTime, String>>>>? = null
+
+    /** Jedna stránka nese program všech kanálů ČT, stahuje se proto jen jednou. */
+    @Synchronized
+    private fun loadCt(channel: String, pageUrl: String): List<Pair<LocalTime, String>> {
+        val page = ctPage?.takeIf { clock() - it.first < CACHE_MS }?.second
+            ?: parseCt(download(pageUrl).toString(Charsets.UTF_8)).also { ctPage = clock() to it }
+        return checkNotNull(page[channel]) { "Program na stránce nebyl nalezen." }
     }
 
     companion object {
@@ -42,6 +53,34 @@ class WebGuide(
         private val primaNowNext = Regex(
             "([^\\u0001]+?)$GAP$RANGE${GAP}Následuje:?$GAP([^\\u0001]+?)$GAP$RANGE",
         )
+
+        private val ctHeading = Regex("(?:^| )na (ČT ?(?:24|1|2|sport|art|:D)|Déčko)", RegexOption.IGNORE_CASE)
+        private val ctTime = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$")
+        private val ctCodes = mapOf("čt1" to "ct1", "čt2" to "ct2", "čt24" to "ct24", "čtsport" to "ct4",
+            "čt:d" to "ct5", "déčko" to "ct5")
+
+        /** Program ČT z webu: nadpisy „… na ČT1“ a pod nimi vždy čas a název pořadu. */
+        fun parseCt(html: String): Map<String, List<Pair<LocalTime, String>>> {
+            val parts = decode(hidden.replace(html, " ").replace(Regex("<[^>]*>"), "\n"))
+                .split('\n')
+                .map { it.replace(Regex("[\\s\\u00a0]+"), " ").trim() }
+                .filter { it.isNotEmpty() }
+            val result = LinkedHashMap<String, ArrayList<Pair<LocalTime, String>>>()
+            var channel: String? = null
+            parts.forEachIndexed { i, part ->
+                val heading = part.takeIf { it.length < 40 }?.let { ctHeading.find(it) }
+                if (heading != null) {
+                    channel = ctCodes[heading.groupValues[1].replace(" ", "").lowercase()]
+                    return@forEachIndexed
+                }
+                val time = ctTime.find(part)?.groupValues ?: return@forEachIndexed
+                val title = parts.getOrNull(i + 1) ?: return@forEachIndexed
+                val key = channel ?: return@forEachIndexed
+                if (ctTime.matches(title)) return@forEachIndexed
+                result.getOrPut(key) { ArrayList() }.add(LocalTime.of(time[1].toInt(), time[2].toInt()) to title)
+            }
+            return result
+        }
 
         /** Stránka kanálu Primy: právě běžící pořad a za slovem „Následuje“ ten další. */
         fun parsePrima(html: String): List<Pair<LocalTime, String>> {

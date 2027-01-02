@@ -1,6 +1,6 @@
 (function () {
   if (window.__vistio) return;
-  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0, quiet = 0, hadPlayer = false;
+  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0, quiet = 0, ticks = 0, played = false, hadPlayer = false;
   var ONLY = 'vistio-only', FILL = 'vistio-fill';
 
   /* Dokud hraje přehrávač, z webu není vidět nic jiného, ani to, co stránka přidá později. */
@@ -43,7 +43,7 @@
   }
 
   /* ---- Automatické odbavení oken ---- */
-  var REJECT = /(odm[ií]tnout|zam[ií]tnout|nesouhlas[ií]m|(pouze|jen) (nezbytn|nutn)|reject|decline)/i;
+  var REJECT = /(odm[ií]tnout|zam[ií]tnout|nesouhlas[ií]m|(pouze|jen) (nezbytn|nutn|technick|povinn)|pokra[čc]ovat bez|reject|decline)/i;
   var ACCEPT = /(p[řr]ijmout|souhlas[ií]m|povolit v[šs]e|accept|agree)/i;
   var UNSUPPORTED = /(nen[ií] (pln[ěe] )?podporov|nepodporovan|not supported|unsupported)/i;
   var CONTINUE = /^\s*(pokra[čc]ovat|p[řr]esto|continue|rozum[ií]m|zav[řr][ií]t|ok)/i;
@@ -112,6 +112,9 @@
     return filled.tagName === 'VIDEO' ? [filled] : Array.prototype.slice.call(filled.querySelectorAll('video'));
   }
 
+  /* Rámec s přehrávačem hlásil pohyb obrazu v posledních dvou vteřinách. */
+  function framePlaying() { return Date.now() - (window.__vistioPlaying || 0) < 2000; }
+
   /* Hraje = obraz se opravdu hýbe. Samotné načtení přehrávače nestačí. */
   function playing() {
     var own = ownVideos(), active = false;
@@ -131,9 +134,10 @@
       if (result && result.catch) result.catch(function () {});
     }
     /* Přehrávač v rámci z jiné domény hlásí přehrávání přes frame.js. */
-    if (!own.length) active = !!(filled && window.__vistioPlaying);
+    if (!own.length) active = !!filled && framePlaying();
     if (active && !started) {
       started = true;
+      played = true;
       /* Ozdobné smyčky mimo přehrávač jen zatěžují procesor. */
       Array.prototype.forEach.call(document.querySelectorAll('video[loop]'), function (v) {
         if (v.muted && own.indexOf(v) < 0) v.pause();
@@ -152,8 +156,8 @@
   function running() {
     if (!started || !filled || !document.contains(filled)) return false;
     var own = ownVideos();
-    if (own.length) return own.some(function (v) { return !v.paused; });
-    return ++quiet % 5 !== 0;
+    if (own.length) return own.some(function (v) { return !v.paused && v.readyState >= 3; });
+    return framePlaying() && ++quiet % 5 !== 0;
   }
 
   function findPlayer() {
@@ -261,11 +265,15 @@
      * "page"   přehrávač zatím není
      */
     tick: function (wantPlayer, force, cookies) {
-      if (wantPlayer && !force && running()) return 'ready';
+      if (wantPlayer && !force && running()) {
+        /* Okno o cookies se může objevit až během přehrávání. */
+        if (++ticks % 4 === 0) consent(cookies);
+        return 'ready';
+      }
       consent(cookies);
       unsupported();
       if (!wantPlayer) { restore(); dark(false); return 'page'; }
-      if (!force && needsUser()) { restore(); dark(false); return 'user'; }
+      if (!force && !played && needsUser()) { restore(); dark(false); return 'user'; }
       if (!filled || !document.contains(filled)) {
         restore();
         var el = findPlayer();
@@ -273,7 +281,7 @@
           /* Po ztrátě přehrávače (výměna po reklamě) chvíli necháme černo. Při hledání stránku neskrýváme,
              některé přehrávače by se pak samy nespustily. */
           if (!lostSince) lostSince = Date.now();
-          dark(hadPlayer && Date.now() - lostSince <= 8000);
+          dark(hadPlayer && Date.now() - lostSince <= 20000);
           return 'page';
         }
         mark(null);
