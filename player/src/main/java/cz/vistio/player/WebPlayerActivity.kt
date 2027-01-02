@@ -805,7 +805,7 @@ class WebPlayerActivity : ComponentActivity() {
         private const val COMMAND_ANSWER_MS = 500L
         private const val STATE_INDEX = "index"
         private const val POLL_MS = 3_000L
-        private const val SETTLE_MS = 3_500L
+        private const val SETTLE_MS = 2_000L
         private const val FAST_POLL_MS = 250L
         private const val PLAYER_GRACE_MS = 25_000L
         private const val USER_GRACE_MS = 8_000L

@@ -52,6 +52,8 @@ import cz.vistio.ui.theme.VistioColors
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -113,12 +115,14 @@ fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
     LaunchedEffect(guideUser, resumes) {
         while (true) {
             // Kanály se načítají současně, ať je program vidět co nejdřív.
+            // Nejvýš tři stránky naráz, ať stahování programu nezadrhává ovládání.
+            val limit = Semaphore(3)
             coroutineScope {
                 repository.channels
                     .filter { it.guideCode != null }
                     .forEach { channel ->
                         launch {
-                            val list = programme(channel, LocalDate.now()) ?: return@launch
+                            val list = limit.withPermit { programme(channel, LocalDate.now()) } ?: return@launch
                             val from = maxOf(onAirIndex(list, LocalDateTime.now()), 0)
                             val shows = list.drop(from).take(30).mapIndexed { i, show ->
                                 val end = list.getOrNull(from + i + 1)?.start ?: show.start.plusHours(2)

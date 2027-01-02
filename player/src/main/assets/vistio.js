@@ -138,6 +138,7 @@
     if (active && !started) {
       started = true;
       played = true;
+      dark(true);
       /* Ozdobné smyčky mimo přehrávač jen zatěžují procesor. */
       Array.prototype.forEach.call(document.querySelectorAll('video[loop]'), function (v) {
         if (v.muted && own.indexOf(v) < 0) v.pause();
@@ -216,7 +217,9 @@
       node = parent;
     }
     el.classList.add(FILL);
-    dark(true);
+    /* Zbytek stránky se skryje až ve chvíli, kdy obraz běží (přehrávač by jinak nemusel nastartovat).
+       Do té doby web zakrývá úvodní obrazovka aplikace. Po výměně přehrávače zůstává skrytý. */
+    dark(played);
     Array.prototype.forEach.call(el.tagName === 'VIDEO' ? [el] : el.querySelectorAll('video'), function (v) {
       delete v.__vistioFrom;
     });
@@ -281,7 +284,7 @@
           /* Po ztrátě přehrávače (výměna po reklamě) chvíli necháme černo. Při hledání stránku neskrýváme,
              některé přehrávače by se pak samy nespustily. */
           if (!lostSince) lostSince = Date.now();
-          dark(hadPlayer && Date.now() - lostSince <= 20000);
+          dark(hadPlayer && Date.now() - lostSince <= 8000);
           return 'page';
         }
         mark(null);
