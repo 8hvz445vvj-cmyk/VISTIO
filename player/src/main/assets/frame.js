@@ -5,6 +5,10 @@
   var top = parent === window;
 
   function video() {
+    var heard = Array.prototype.filter.call(document.querySelectorAll('video'), function (v) {
+      return !v.paused && !v.muted && v.currentTime > 0;
+    })[0];
+    if (heard) return heard;
     return Array.prototype.filter.call(document.querySelectorAll('video'), function (v) { return v.clientWidth > 200; })
       .sort(function (a, b) { return b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight; })[0];
   }
@@ -59,6 +63,13 @@
       }, 400);
     }
     v.__vistioSound = true;
+    /* Hrající video odsunuté mimo obraz (přehrávač má videí víc) vrátíme na plochu. */
+    var box = v.getBoundingClientRect();
+    if (box.bottom <= 4 || box.top >= innerHeight - 4 || box.right <= 4 || box.left >= innerWidth - 4) {
+      v.style.setProperty('position', 'fixed', 'important');
+      v.style.setProperty('top', '0', 'important');
+      v.style.setProperty('left', '0', 'important');
+    }
     /* Stav hlásíme opakovaně, aby se jedna ztracená zpráva neprojevila. */
     if (v.__vistioSeen !== undefined && v.currentTime > v.__vistioSeen) {
       up({ vistio: 'has' });

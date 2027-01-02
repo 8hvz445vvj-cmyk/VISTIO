@@ -155,13 +155,28 @@
 
   /* Když už hraje, stránku dál neprohledáváme. */
   function running() {
-    if (!started || !filled || !document.contains(filled)) return false;
+    if (!started || !filled || !document.contains(filled) || elsewhere()) return false;
     var own = ownVideos();
     if (own.length) return own.some(function (v) { return !v.paused && v.readyState >= 3; });
     return framePlaying() && ++quiet % 5 !== 0;
   }
 
+  /* Video, ze kterého je právě slyšet zvuk: to musí být na obrazovce. */
+  function audible() {
+    return Array.prototype.filter.call(document.querySelectorAll('video'), function (v) {
+      return !v.paused && !v.muted && v.volume > 0 && v.readyState >= 3 && v.currentTime > 0;
+    })[0] || null;
+  }
+
+  /* Zvuk hraje z jiného videa, než které máme roztažené (jinak by byl černý obraz se zvukem). */
+  function elsewhere() {
+    var v = audible();
+    return !!(v && filled && v !== filled && !filled.contains(v));
+  }
+
   function findPlayer() {
+    var heard = audible();
+    if (heard) return wrapper(heard);
     var best = null, score = 0;
     Array.prototype.forEach.call(document.querySelectorAll('video,iframe'), function (el) {
       var r = el.getBoundingClientRect();
@@ -173,7 +188,10 @@
       var value = r.width * r.height * (el.tagName === 'VIDEO' ? 4 : known ? 3 : 1);
       if (value > score) { best = el; score = value; }
     });
-    if (!best) return null;
+    return best && wrapper(best);
+  }
+
+  function wrapper(best) {
     /* U videa vezmeme i obal stejné velikosti, kde bývají ovládací prvky. */
     if (best.tagName === 'VIDEO') {
       var box = best.getBoundingClientRect();
@@ -277,7 +295,7 @@
       unsupported();
       if (!wantPlayer) { restore(); dark(false); return 'page'; }
       if (!force && !played && needsUser()) { restore(); dark(false); return 'user'; }
-      if (!filled || !document.contains(filled)) {
+      if (!filled || !document.contains(filled) || elsewhere()) {
         restore();
         var el = findPlayer();
         if (!el) {
