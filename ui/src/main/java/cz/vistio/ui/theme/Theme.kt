@@ -12,21 +12,24 @@ import androidx.tv.material3.darkColorScheme
 import cz.vistio.ui.LocalTouchUi
 
 object VistioColors {
-    val Background = Color(0xFF070A12)
-    val Card = Color(0xFF141B2B)
-    val CardFocused = Color(0xFF233149)
-    val Accent = Color(0xFF2DD4BF)
+    val Background = Color(0xFF08060F)
+    val Card = Color(0xFF15111F)
+    val CardFocused = Color(0xFF2B2142)
+    val Accent = Color(0xFF8B3DFF)
+    val AccentSoft = Color(0xFF4A17A6)
+    val Pink = Color(0xFFB06CFF)
+    val Live = Color(0xFFE5213D)
     val Blue = Color(0xFF3B82F6)
-    val Text = Color(0xFFF2F5F9)
-    val TextMuted = Color(0xFF9AA6B8)
+    val Text = Color(0xFFF5F5FA)
+    val TextMuted = Color(0xFFA6A6C0)
 }
 
 object VistioDimens {
     val ScreenHorizontal: Dp
-        @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 48.dp
+        @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 32.dp
     val ScreenVertical: Dp
         @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 27.dp
-    val CardCorner = 12.dp
+    val CardCorner = 14.dp
     val Gap = 16.dp
 }
 

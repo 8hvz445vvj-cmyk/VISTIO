@@ -37,15 +37,15 @@ class PrimaProvider : Provider {
     override val programmeUrl: String? = "https://www.iprima.cz/tv-program"
     override val links = listOf(ProviderLink("Web Prima+", "https://www.iprima.cz/"))
     override val liveChannels = listOf(
-        LiveChannel("prima-prima", ProviderId.PRIMA, "Prima", "https://www.iprima.cz/zive/prima", ChannelGenre.GENERAL),
-        LiveChannel("prima-zoom", ProviderId.PRIMA, "Prima ZOOM", "https://www.iprima.cz/zive/zoom", ChannelGenre.DOCUMENTARIES),
-        LiveChannel("prima-love", ProviderId.PRIMA, "Prima LOVE", "https://www.iprima.cz/zive/love", ChannelGenre.ENTERTAINMENT),
-        LiveChannel("prima-krimi", ProviderId.PRIMA, "Prima KRIMI", "https://www.iprima.cz/zive/krimi", ChannelGenre.ENTERTAINMENT),
-        LiveChannel("prima-cool", ProviderId.PRIMA, "Prima COOL", "https://www.iprima.cz/zive/cool", ChannelGenre.ENTERTAINMENT),
-        LiveChannel("prima-max", ProviderId.PRIMA, "Prima MAX", "https://www.iprima.cz/zive/max", ChannelGenre.FILMS),
-        LiveChannel("prima-show", ProviderId.PRIMA, "Prima SHOW", "https://www.iprima.cz/zive/show", ChannelGenre.ENTERTAINMENT),
-        LiveChannel("prima-star", ProviderId.PRIMA, "Prima STAR", "https://www.iprima.cz/zive/star", ChannelGenre.ENTERTAINMENT),
-        LiveChannel("prima-sport", ProviderId.PRIMA, "Prima SPORT", "https://www.iprima.cz/zive/sport", ChannelGenre.SPORT),
+        LiveChannel("prima-prima", ProviderId.PRIMA, "Prima", "https://www.iprima.cz/zive/prima", ChannelGenre.GENERAL, "prima:prima"),
+        LiveChannel("prima-zoom", ProviderId.PRIMA, "Prima ZOOM", "https://www.iprima.cz/zive/zoom", ChannelGenre.DOCUMENTARIES, "prima:zoom"),
+        LiveChannel("prima-love", ProviderId.PRIMA, "Prima LOVE", "https://www.iprima.cz/zive/love", ChannelGenre.ENTERTAINMENT, "prima:love"),
+        LiveChannel("prima-krimi", ProviderId.PRIMA, "Prima KRIMI", "https://www.iprima.cz/zive/krimi", ChannelGenre.ENTERTAINMENT, "prima:krimi"),
+        LiveChannel("prima-cool", ProviderId.PRIMA, "Prima COOL", "https://www.iprima.cz/zive/cool", ChannelGenre.ENTERTAINMENT, "prima:cool"),
+        LiveChannel("prima-max", ProviderId.PRIMA, "Prima MAX", "https://www.iprima.cz/zive/max", ChannelGenre.FILMS, "prima:max"),
+        LiveChannel("prima-show", ProviderId.PRIMA, "Prima SHOW", "https://www.iprima.cz/zive/show", ChannelGenre.ENTERTAINMENT, "prima:show"),
+        LiveChannel("prima-star", ProviderId.PRIMA, "Prima STAR", "https://www.iprima.cz/zive/star", ChannelGenre.ENTERTAINMENT, "prima:star"),
+        LiveChannel("prima-sport", ProviderId.PRIMA, "Prima SPORT", "https://www.iprima.cz/zive/sport", ChannelGenre.SPORT, "prima:sport"),
         LiveChannel("prima-cnn", ProviderId.PRIMA, "CNN Prima News", "https://cnn.iprima.cz/vysilani", ChannelGenre.NEWS),
     )
 }

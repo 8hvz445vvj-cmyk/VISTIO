@@ -14,7 +14,7 @@ import cz.vistio.ui.theme.VistioColors
 @Composable
 fun ScreenHeader(title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = title, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = VistioColors.Text)
+        Text(text = title, fontSize = 34.sp, fontWeight = FontWeight.Black, color = VistioColors.Text)
         Text(
             text = description,
             fontSize = 16.sp,

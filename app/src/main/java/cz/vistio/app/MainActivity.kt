@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import cz.vistio.ui.LocalTouchUi
@@ -18,9 +19,18 @@ class MainActivity : ComponentActivity() {
     /** Roste po každém návratu do aplikace, aby se obnovila historie a oblíbené. */
     private var resumes by mutableIntStateOf(0)
 
+    /** false, dokud je nad hlavní obrazovkou přehrávač nebo jiná aplikace. */
+    private var active by mutableStateOf(true)
+
     override fun onResume() {
         super.onResume()
+        active = true
         resumes++
+    }
+
+    override fun onPause() {
+        active = false
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalTouchUi provides touchUi) {
                 VistioTheme {
-                    VistioApp(container, resumes)
+                    VistioApp(container, resumes, active)
                 }
             }
         }

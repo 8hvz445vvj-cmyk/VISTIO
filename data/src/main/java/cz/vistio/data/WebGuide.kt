@@ -6,18 +6,21 @@ import java.time.LocalTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Dnešní program Novy tak, jak je vypsaný na veřejné stránce živého vysílání kanálu.
+ * Program Novy a Primy tak, jak je vypsaný na veřejné stránce živého vysílání kanálu.
  * Čtou se jen časy a názvy pořadů, žádné video ani adresy streamů.
+ * Uživatel uvedl, že má od stanic písemný souhlas.
  */
-class NovaGuide(
+class WebGuide(
     private val download: (String) -> ByteArray,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Pair<LocalTime, String>>>>()
 
-    fun load(pageUrl: String, now: LocalDateTime): List<Programme> {
+    fun load(code: String, pageUrl: String, now: LocalDateTime): List<Programme> {
         val cached = cache[pageUrl]?.takeIf { clock() - it.first < CACHE_MS }?.second
-        val entries = cached ?: parse(download(pageUrl).toString(Charsets.UTF_8)).also {
+        val entries = cached ?: download(pageUrl).toString(Charsets.UTF_8).let { html ->
+            if (code.startsWith("prima:")) parsePrima(html) else parse(html)
+        }.also {
             check(it.isNotEmpty()) { "Program na stránce nebyl nalezen." }
             cache[pageUrl] = clock() to it
         }
@@ -32,7 +35,26 @@ class NovaGuide(
         private val timeText = Regex("^\\s*([01]?\\d|2[0-3]):([0-5]\\d)")
         private val entity = Regex("&(#x?[0-9a-fA-F]+|[a-z]+);")
 
-        /** Dvojice začátek a název v pořadí ze stránky: nadpisy h3 pod nadpisem h1. */
+        private const val GAP = "[\\s\\u0001]*"
+        private const val TIME = "([01]?\\d|2[0-3]):([0-5]\\d)"
+        private const val RANGE = "$TIME$GAP[-–]$GAP$TIME"
+        private val marks = Regex("\\((?:ST|AD|PP|L|N|V|P|,|\\s)+\\)")
+        private val primaNowNext = Regex(
+            "([^\\u0001]+?)$GAP$RANGE${GAP}Následuje:?$GAP([^\\u0001]+?)$GAP$RANGE",
+        )
+
+        /** Stránka kanálu Primy: právě běžící pořad a za slovem „Následuje“ ten další. */
+        fun parsePrima(html: String): List<Pair<LocalTime, String>> {
+            val text = decode(hidden.replace(html, " ").replace(Regex("<[^>]*>"), "\u0001"))
+                .replace(marks, " ")
+                .replace(Regex("[\\s\\u00a0]+"), " ")
+                .replace(Regex(" ?\\u0001[ \\u0001]*"), "\u0001")
+            val found = primaNowNext.find(text)?.groupValues ?: return emptyList()
+            fun time(i: Int) = LocalTime.of(found[i].toInt(), found[i + 1].toInt())
+            return listOf(time(2) to found[1].trim(), time(7) to found[6].trim())
+        }
+
+        /** Stránka kanálu Novy: nadpisy h3 s časy pod nadpisem h1. */
         fun parse(html: String): List<Pair<LocalTime, String>> {
             val result = ArrayList<Pair<LocalTime, String>>()
             var afterTitle = false

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="vistio_background">#FF070A12</color>
+    <color name="vistio_background">#FF08060F</color>
 
     <style name="Theme.Vistio" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/vistio_background</item>

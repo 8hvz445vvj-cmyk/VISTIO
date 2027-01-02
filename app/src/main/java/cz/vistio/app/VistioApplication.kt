@@ -3,7 +3,7 @@ package cz.vistio.app
 import android.app.Application
 import cz.vistio.data.ContentRepository
 import cz.vistio.data.CtGuide
-import cz.vistio.data.NovaGuide
+import cz.vistio.data.WebGuide
 import cz.vistio.providers.allProviders
 import cz.vistio.storage.UserStore
 import java.net.HttpURLConnection
@@ -14,7 +14,7 @@ class AppContainer(application: Application) {
     val repository = ContentRepository(allProviders())
     val store = UserStore(application)
     val guide = CtGuide(::download)
-    val novaGuide = NovaGuide(::download)
+    val webGuide = WebGuide(::download)
 
     private fun download(url: String): ByteArray {
         val connection = URL(url).openConnection() as HttpURLConnection

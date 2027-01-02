@@ -23,7 +23,6 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -42,7 +41,6 @@ import cz.vistio.domain.ProviderLink
 import cz.vistio.domain.Schedule
 import cz.vistio.domain.isAllowedPage
 import cz.vistio.storage.UserStore
-import java.io.ByteArrayInputStream
 
 /**
  * Otevře oficiální stránku stanice a její vlastní přehrávač roztáhne přes obrazovku
@@ -93,13 +91,6 @@ class WebPlayerActivity : ComponentActivity() {
     /** Dokud se nezobrazí nová stránka, stav té staré se ignoruje. */
     private var awaitingPage = false
     private var slowPoll = false
-    /** Klepnutí na tlačítko přehrát, když se přehrávač nespustí sám (jednou na kanál). */
-    private var startTapped = false
-    /** Na stránce kanálu se nestahují její vlastní obrázky a písma (čte i síťové vlákno). */
-    @Volatile
-    private var skipExtras = false
-    @Volatile
-    private var pageHost = ""
     private val script by lazy { assets.open("vistio.js").bufferedReader().use { it.readText() } }
     private val poll = object : Runnable {
         override fun run() {
@@ -143,7 +134,6 @@ class WebPlayerActivity : ComponentActivity() {
         if (wantPlayer) {
             loading = LoadingView(this).also {
                 it.elevation = 50f
-                it.setOnClickListener { _ -> if (loading?.stalled == true) uncover() }
                 root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
         }
@@ -235,8 +225,6 @@ class WebPlayerActivity : ComponentActivity() {
         cursor?.visibility = View.GONE
         strip?.visibility = View.GONE
         ids.getOrNull(position)?.let(store::addHistory)
-        pageHost = Uri.parse(url).host.orEmpty()
-        skipExtras = wantPlayer
         if (wantPlayer) {
             awaitingPage = true
             showLoading(names.getOrNull(position).orEmpty())
@@ -248,17 +236,16 @@ class WebPlayerActivity : ComponentActivity() {
         val id = if (live) ids.getOrNull(index).orEmpty() else ""
         val color = Color.parseColor(
             when {
-                id.startsWith("ct-") -> "#2456D6"
-                id.startsWith("nova-") -> "#0F8C8C"
-                id.startsWith("prima-") -> "#B92A60"
-                else -> "#12665E"
+                id.startsWith("ct-") -> "#1F55D8"
+                id.startsWith("nova-") -> "#6D28D9"
+                id.startsWith("prima-") -> "#C01F5C"
+                else -> "#3B2A6E"
             },
         )
         loading?.show(name, live, Schedule.now(id, System.currentTimeMillis()), color)
         loadingSince = SystemClock.uptimeMillis()
         stateSince = loadingSince
         lastState = ""
-        startTapped = false
         restartPoll()
     }
 
@@ -275,42 +262,21 @@ class WebPlayerActivity : ComponentActivity() {
         loading?.dismiss()
     }
 
-    /** Clonu s názvem kanálu odkryjeme, až když se opravdu přehrává. */
+    /** Clonu s názvem kanálu odkryjeme, jakmile se přehrává; sama zmizí vždy, bez mačkání OK. */
     private fun updateLoading(state: String) {
         val now = SystemClock.uptimeMillis()
         if (state != lastState) {
             lastState = state
             stateSince = now
         }
-        val cover = loading ?: return
-        if (cover.visibility != View.VISIBLE) return
+        if (loading?.visibility != View.VISIBLE) return
         val steady = now - stateSince
         val done = (state == "ready" && steady >= SETTLE_MS) ||
             (state == "user" && steady > USER_GRACE_MS) ||
-            // Starý WebView přehrávání v rámci nepozná, tam stačí roztažený přehrávač.
-            (!frameControl && state == "player" && steady > PLAYER_GRACE_MS)
-        if (done) {
-            if (state == "user") skipExtras = false
-            hideLoading()
-            return
-        }
-        if (state == "player" && steady > START_TAP_MS && !startTapped) {
-            startTapped = true
-            tapPlayer()
-        }
-        if (!cover.stalled && now - loadingSince > LOADING_LIMIT_MS) cover.stall()
-    }
-
-    /** Klepne přímo do stránky pod clonou. */
-    private fun tapPlayer() {
-        val web = webView ?: return
-        val time = SystemClock.uptimeMillis()
-        listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 60L).forEach { (action, delay) ->
-            val motion = MotionEvent.obtain(time, time + delay, action, web.width / 2f, web.height / 2f, 0)
-            motion.source = InputDevice.SOURCE_TOUCHSCREEN
-            web.dispatchTouchEvent(motion)
-            motion.recycle()
-        }
+            // Přehrávač je roztažený, jen se nedá poznat, že už hraje.
+            (state == "player" && steady > PLAYER_GRACE_MS) ||
+            now - loadingSince > LOADING_LIMIT_MS
+        if (done) hideLoading()
     }
 
     private fun switchChannel(step: Int) {
@@ -413,7 +379,6 @@ class WebPlayerActivity : ComponentActivity() {
         if (!isAllowedPage(url, allowed)) return
         leaveFullscreen()
         leftChannel = ids.isNotEmpty()
-        skipExtras = false
         awaitingPage = false
         wantPlayer = false
         forcePlayer = false
@@ -470,8 +435,7 @@ class WebPlayerActivity : ComponentActivity() {
         items += getString(R.string.menu_page) to {
             wantPlayer = false
             forcePlayer = false
-            skipExtras = false
-            usePointer = false
+                usePointer = false
             cursor?.visibility = View.GONE
             hideLoading()
             leaveFullscreen()
@@ -488,11 +452,8 @@ class WebPlayerActivity : ComponentActivity() {
         items += getString(R.string.menu_reload) to {
             playerShown = false
             if (wantPlayer && !videoPage && ids.isNotEmpty()) {
-                skipExtras = true
                 awaitingPage = true
                 showLoading(names.getOrNull(index).orEmpty())
-            } else {
-                skipExtras = false
             }
             webView?.reload()
             Unit
@@ -509,16 +470,6 @@ class WebPlayerActivity : ComponentActivity() {
     private val client = object : WebViewClient() {
         override fun onPageCommitVisible(view: WebView, url: String) {
             pageArrived()
-        }
-
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (!skipExtras || request.isForMainFrame) return null
-            val path = request.url.path.orEmpty().lowercase()
-            if (SKIPPED.none { path.endsWith(it) }) return null
-            // Jen soubory webu stanice vyžádané jeho stránkou; přehrávač a reklamní servery se nemění.
-            val referer = request.requestHeaders["Referer"] ?: return null
-            if (Uri.parse(referer).host != pageHost || !isAllowedPage(request.url.toString(), allowed)) return null
-            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -543,7 +494,6 @@ class WebPlayerActivity : ComponentActivity() {
             if (atChannel) leftChannel = false
             forcePlayer = false
             playerShown = false
-            skipExtras = atChannel && !video
             if (!wantPlayer) {
                 hideLoading()
                 return
@@ -735,11 +685,7 @@ class WebPlayerActivity : ComponentActivity() {
 
     private fun click() {
         val web = webView ?: return
-        val cover = loading
-        if (cover != null && cover.visibility == View.VISIBLE) {
-            if (cover.stalled) uncover()
-            return
-        }
+        if (loading?.visibility == View.VISIBLE) return
         val pointer = cursor
         if (usePointer && pointer != null) {
             tap(pointer.cursorX, pointer.cursorY)
@@ -762,11 +708,6 @@ class WebPlayerActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun uncover() {
-        skipExtras = false
-        hideLoading()
     }
 
     private fun movePointer(direction: String, repeat: Int) {
@@ -859,13 +800,11 @@ class WebPlayerActivity : ComponentActivity() {
         private const val COMMAND_ANSWER_MS = 500L
         private const val STATE_INDEX = "index"
         private const val POLL_MS = 3_000L
-        private const val SETTLE_MS = 500L
-        private const val START_TAP_MS = 5_000L
-        private val SKIPPED = listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".woff", ".woff2")
-        private const val FAST_POLL_MS = 300L
-        private const val PLAYER_GRACE_MS = 5_000L
+        private const val SETTLE_MS = 200L
+        private const val FAST_POLL_MS = 250L
+        private const val PLAYER_GRACE_MS = 7_000L
         private const val USER_GRACE_MS = 3_000L
-        private const val LOADING_LIMIT_MS = 25_000L
+        private const val LOADING_LIMIT_MS = 18_000L
 
         /** Živé kanály: jen přehrávač, mezi kanály se přepíná v liště. */
         fun channels(

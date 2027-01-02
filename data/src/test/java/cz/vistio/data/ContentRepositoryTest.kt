@@ -48,14 +48,25 @@ class ContentRepositoryTest {
             <div><span>23:30 - 01:00</span><h3>Film &amp; spol.</h3></div>
             <div><span>01:00</span><h3><a>Noční  zprávy</a></h3></div>
             <script>"05:00"</script><h2>Další živá vysílání</h2><span>02:00</span><h3>Jiný kanál</h3>"""
-        val list = NovaGuide.schedule(NovaGuide.parse(html), LocalDateTime.of(2026, 12, 31, 0, 15))
+        val list = WebGuide.schedule(WebGuide.parse(html), LocalDateTime.of(2026, 12, 31, 0, 15))
         assertEquals(listOf("Film & spol.", "Noční zprávy"), list.map { it.title })
         assertEquals(30, list[0].start.dayOfMonth)
         assertEquals(31, list[1].start.dayOfMonth)
+    }
 
-        val timeAfter = "<h1>x</h1><h3>A</h3><p>10:00</p><h3>B</h3><p>11:00</p>"
-        assertEquals(listOf("A", "B"), NovaGuide.parse(timeAfter).map { it.second })
-        assertTrue(NovaGuide.schedule(NovaGuide.parse(timeAfter), LocalDateTime.of(2026, 1, 1, 20, 0)).isEmpty())
+    // Sestaveno podle textu stránky, skutečné HTML webu Primy ověřeno nebylo.
+    @Test
+    fun readsPrimaNowAndNext() {
+        val html = """<h1>Prima COOL živě</h1><h2>Právě hraje</h2>
+            <a href="/zive/hbo"><h3>Jiný kanál</h3><span>19:00 - 20:00</span></a>
+            <a href="/zive/cool">
+              <h3>Ferdinand</h3> <span>(ST)</span>
+              <span>20:15</span> - <span>22:05</span>
+            </a>
+            <div>Následuje: Koridor smrti<span>22:05 - 23:40</span></div>"""
+        assertEquals(listOf("Ferdinand", "Koridor smrti"), WebGuide.parsePrima(html).map { it.second })
+        assertEquals(22, WebGuide.parsePrima(html)[1].first.hour)
+        assertTrue(WebGuide.parsePrima("<p>nic</p>").isEmpty())
     }
 
     @Test

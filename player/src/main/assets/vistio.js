@@ -1,6 +1,6 @@
 (function () {
   if (window.__vistio) return;
-  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0, quiet = 0;
+  var filled = null, changed = [], current = null, started = false, lostSince = 0, fits = 0, quiet = 0, hadPlayer = false;
   var ONLY = 'vistio-only', FILL = 'vistio-fill';
 
   /* Dokud hraje přehrávač, z webu není vidět nic jiného, ani to, co stránka přidá později. */
@@ -92,6 +92,21 @@
     });
   }
 
+  var PLAY = '.vjs-big-play-button,[class*="big-play"],[class*="play-button"],[class*="playButton"],' +
+    'button[aria-label^="Přehrát"],button[aria-label^="Play"],button[title^="Přehrát"]';
+
+  /* Když by prohlížeč video se zvukem zastavil, vrátíme ho ztlumené, ať aspoň běží. */
+  function unmute(v) {
+    if (!v.muted) return;
+    v.muted = false;
+    setTimeout(function () {
+      if (!v.paused) return;
+      v.muted = true;
+      var result = v.play();
+      if (result && result.catch) result.catch(function () {});
+    }, 400);
+  }
+
   function ownVideos() {
     if (!filled) return [];
     return filled.tagName === 'VIDEO' ? [filled] : Array.prototype.slice.call(filled.querySelectorAll('video'));
@@ -106,7 +121,7 @@
       /* Kanál jste otevřeli sami, takže se zapne i zvuk. Jen jednou, pozdější ztlumení platí. */
       if (mine && !v.__vistioSound) {
         v.__vistioSound = true;
-        v.muted = false;
+        unmute(v);
       }
       if (v.__vistioFrom === undefined) v.__vistioFrom = v.currentTime;
       else if (v.currentTime > v.__vistioFrom + 0.2) active = true;
@@ -125,6 +140,12 @@
       });
     }
     return active;
+  }
+
+  /* Velké tlačítko „Přehrát“ v přehrávači zmáčkneme, když se nic nehraje. */
+  function pressPlay(root) {
+    if (Array.prototype.some.call(root.querySelectorAll('video'), function (v) { return !v.paused; })) return;
+    Array.prototype.some.call(root.querySelectorAll(PLAY), press);
   }
 
   /* Když už hraje, stránku dál neprohledáváme. */
@@ -249,15 +270,18 @@
         restore();
         var el = findPlayer();
         if (!el) {
-          /* Web se nevykresluje už během hledání. Když přehrávač dlouho není, stránku ukážeme. */
+          /* Po ztrátě přehrávače (výměna po reklamě) chvíli necháme černo. Při hledání stránku neskrýváme,
+             některé přehrávače by se pak samy nespustily. */
           if (!lostSince) lostSince = Date.now();
-          dark(Date.now() - lostSince <= 8000);
+          dark(hadPlayer && Date.now() - lostSince <= 8000);
           return 'page';
         }
         mark(null);
         fill(el);
       }
       lostSince = 0;
+      hadPlayer = true;
+      if (!started) pressPlay(filled);
       /* Přehrávači v rámci řekneme, ať obraz vyplní a vycentruje. */
       if (filled.tagName === 'IFRAME' && filled.contentWindow) {
         filled.contentWindow.postMessage({ vistio: 'cmd', name: 'fill' }, '*');

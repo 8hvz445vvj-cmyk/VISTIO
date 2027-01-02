@@ -1,26 +1,30 @@
 package cz.vistio.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,20 +32,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cz.vistio.domain.LiveChannel
+import cz.vistio.domain.OnAir
 import cz.vistio.domain.Programme
-import cz.vistio.domain.onAirIndex
+import cz.vistio.domain.ProviderId
 import cz.vistio.ui.R
 import cz.vistio.ui.components.Chip
 import cz.vistio.ui.components.FocusCard
 import cz.vistio.ui.components.FocusMemory
 import cz.vistio.ui.components.Keyboard
+import cz.vistio.ui.components.Pivot
+import cz.vistio.ui.components.ProgressLine
 import cz.vistio.ui.components.ScreenHeader
+import cz.vistio.ui.components.clockTime
+import cz.vistio.ui.components.progressOf
+import cz.vistio.ui.components.providerColor
 import cz.vistio.ui.components.rememberFocusMemory
 import cz.vistio.ui.theme.VistioColors
 import cz.vistio.ui.theme.VistioDimens
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 
 data class GuideActions(
     val user: String,
@@ -51,107 +60,115 @@ data class GuideActions(
     val openWebGuide: (LiveChannel) -> Unit,
 )
 
-private val clock = DateTimeFormatter.ofPattern("H:mm")
-
+/** Program všech kanálů pod sebou: vlevo kanál, vpravo co běží a co bude. */
 @Composable
 fun GuideScreen(data: Channels, guide: GuideActions, autoFocus: Boolean) {
-    val withGuide = data.all.filter { it.guideCode != null }
-    var selectedId by rememberSaveable { mutableStateOf(withGuide.firstOrNull()?.id.orEmpty()) }
-    var dayOffset by rememberSaveable { mutableStateOf(0) }
+    var tomorrow by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    val focus = rememberFocusMemory(defaultKey = "channel:$selectedId", autoFocus = autoFocus)
-    val channel = withGuide.firstOrNull { it.id == selectedId } ?: return
+    val focus = rememberFocusMemory(defaultKey = "today", autoFocus = autoFocus)
 
-    val needsUser = !channel.guideCode.orEmpty().startsWith("nova:")
-    if (editing || (needsUser && guide.user.isEmpty())) {
-        GuideSetup(guide, data, focus, onSelect = {
-            selectedId = it
-            editing = false
-        }) {
-            editing = false
-        }
+    if (editing) {
+        GuideSetup(guide, focus) { editing = false }
         return
     }
 
-    val date = LocalDate.now().plusDays(dayOffset.toLong())
-    // Prázdný pár = načítá se.
-    val result by produceState<Pair<Boolean, List<Programme>?>>(false to null, selectedId, date, guide.user) {
-        value = false to null
-        value = true to guide.load(channel, date)
-    }
-
-    Column(Modifier.fillMaxSize().padding(vertical = VistioDimens.ScreenVertical)) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(withGuide, key = { it.id }) {
-                Chip(it.name, onClick = { selectedId = it.id }, selected = it.id == selectedId,
-                    modifier = focus.modifier("channel:${it.id}"))
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = VistioDimens.ScreenVertical, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        item(key = "header") {
+            Column(
+                Modifier.padding(horizontal = VistioDimens.ScreenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.menu_guide), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip(stringResource(R.string.guide_today), onClick = { tomorrow = false }, selected = !tomorrow,
+                        modifier = focus.modifier("today"))
+                    Chip(stringResource(R.string.guide_tomorrow), onClick = { tomorrow = true }, selected = tomorrow,
+                        modifier = focus.modifier("tomorrow"))
+                    Chip(stringResource(R.string.guide_change_user), onClick = { editing = true },
+                        modifier = focus.modifier("user"))
+                }
             }
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Chip(stringResource(R.string.guide_today), onClick = { dayOffset = 0 }, selected = dayOffset == 0,
-                    modifier = focus.modifier("today"))
-            }
-            item {
-                Chip(stringResource(R.string.guide_tomorrow), onClick = { dayOffset = 1 }, selected = dayOffset == 1,
-                    modifier = focus.modifier("tomorrow"))
-            }
-            item { WebGuideChips(guide, data, focus) }
-            item {
-                Chip(stringResource(R.string.guide_change_user), onClick = { editing = true }, modifier = focus.modifier("user"))
-            }
-        }
-        val (done, programmes) = result
-        when {
-            !done -> Message(stringResource(R.string.guide_loading))
-            programmes == null -> Message(stringResource(if (needsUser) R.string.guide_error else R.string.guide_error_nova))
-            programmes.isEmpty() -> Message(stringResource(R.string.guide_only_today))
-            else -> ProgrammeList(programmes, channel, data, focus)
+        items(data.all, key = { it.id }) { channel ->
+            GuideRow(channel, data, guide, tomorrow, focus) { editing = true }
         }
     }
 }
 
 @Composable
-private fun ProgrammeList(programmes: List<Programme>, channel: LiveChannel, data: Channels, focus: FocusMemory) {
-    val live = onAirIndex(programmes, LocalDateTime.now())
-    val state = rememberLazyListState()
-    LaunchedEffect(programmes) { state.scrollToItem(maxOf(live, 0)) }
-    LazyColumn(
-        state = state,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = VistioDimens.ScreenHorizontal, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(programmes) { index, show ->
-            val onAir = index == live && show.start.toLocalDate() >= LocalDate.now().minusDays(1)
-            FocusCard(
-                onClick = { data.open(channel, data.all) },
-                modifier = Modifier.fillMaxWidth().then(focus.modifier("show:$index")),
+private fun GuideRow(
+    channel: LiveChannel,
+    data: Channels,
+    guide: GuideActions,
+    tomorrow: Boolean,
+    focus: FocusMemory,
+    onNeedName: () -> Unit,
+) {
+    val ct = channel.provider == ProviderId.CT
+    // Zítřejší program zveřejňuje jen ČT; dnešní už aplikace má.
+    val later by produceState(emptyList<OnAir>(), channel.id, tomorrow, guide.user) {
+        value = emptyList()
+        if (tomorrow && ct && guide.user.isNotEmpty()) {
+            value = guide.load(channel, LocalDate.now().plusDays(1)).orEmpty().toOnAir()
+        }
+    }
+    val shows = if (tomorrow) later else data.shows[channel.id].orEmpty().filter { it.end > data.now }
+
+    Row(Modifier.fillMaxWidth().padding(start = VistioDimens.ScreenHorizontal), verticalAlignment = Alignment.CenterVertically) {
+        FocusCard(
+            onClick = { data.open(channel, data.all) },
+            modifier = Modifier.width(132.dp).height(84.dp).then(focus.modifier("tile:${channel.id}")),
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Brush.linearGradient(listOf(providerColor(channel.provider), Color(0xFF15152A)))),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        show.start.format(clock),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (onAir) VistioColors.Accent else VistioColors.TextMuted,
-                        modifier = Modifier.width(52.dp),
-                    )
-                    Column {
-                        Text(
-                            if (onAir) stringResource(R.string.guide_on_air, show.title) else show.title,
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (show.detail.isNotEmpty()) {
-                            Text(show.detail, fontSize = 12.sp, color = VistioColors.TextMuted,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(channel.name, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
+            }
+        }
+        Pivot(start = 10.dp) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (shows.isEmpty()) {
+                    item {
+                        val needsName = ct && guide.user.isEmpty()
+                        val web = !ct
+                        FocusCard(
+                            onClick = {
+                                when {
+                                    needsName -> onNeedName()
+                                    web -> guide.openWebGuide(channel)
+                                    else -> data.open(channel, data.all)
+                                }
+                            },
+                            modifier = Modifier.width(320.dp).height(84.dp).then(focus.modifier("none:${channel.id}")),
+                        ) {
+                            Text(
+                                stringResource(
+                                    when {
+                                        needsName -> R.string.guide_need_name
+                                        web -> R.string.guide_web
+                                        else -> R.string.guide_none
+                                    },
+                                ),
+                                fontSize = 14.sp,
+                                color = VistioColors.TextMuted,
+                                modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp),
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(shows) { index, show ->
+                        ShowCard(show, data, Modifier.then(focus.modifier("show:${channel.id}:$index"))) {
+                            data.open(channel, data.all)
                         }
                     }
                 }
@@ -160,26 +177,39 @@ private fun ProgrammeList(programmes: List<Programme>, channel: LiveChannel, dat
     }
 }
 
-/** Programy stanic, pro které nemáme povolený zdroj dat: otevře se jejich web. */
 @Composable
-private fun WebGuideChips(guide: GuideActions, data: Channels, focus: FocusMemory) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("nova-nova" to R.string.guide_web_nova, "prima-prima" to R.string.guide_web_prima).forEach { (id, label) ->
-            data.all.firstOrNull { it.id == id }?.let { channel ->
-                Chip(stringResource(label), onClick = { guide.openWebGuide(channel) }, modifier = focus.modifier("web:$id"))
-            }
+private fun ShowCard(show: OnAir, data: Channels, modifier: Modifier, onClick: () -> Unit) {
+    val onAir = data.now >= show.start && data.now < show.end
+    FocusCard(
+        onClick = onClick,
+        containerColor = if (onAir) VistioColors.AccentSoft else VistioColors.Card,
+        modifier = modifier.width(if (onAir) 280.dp else 210.dp).height(84.dp),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                if (onAir) stringResource(R.string.guide_now, clockTime(show.start), clockTime(show.end)) else clockTime(show.start),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (onAir) Color.White else VistioColors.Accent,
+            )
+            Text(show.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = if (onAir) 1 else 2,
+                overflow = TextOverflow.Ellipsis)
+            if (onAir) ProgressLine(progressOf(show, data.now), Modifier.fillMaxWidth())
         }
     }
 }
 
+private fun List<Programme>.toOnAir(): List<OnAir> = mapIndexed { i, show ->
+    fun millis(p: Programme) = p.start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val start = millis(show)
+    OnAir(show.title, start, getOrNull(i + 1)?.let { millis(it) } ?: (start + 7_200_000L))
+}
+
 @Composable
-private fun GuideSetup(
-    guide: GuideActions,
-    data: Channels,
-    focus: FocusMemory,
-    onSelect: (String) -> Unit,
-    onDone: () -> Unit,
-) {
+private fun GuideSetup(guide: GuideActions, focus: FocusMemory, onDone: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(guide.user) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -187,13 +217,6 @@ private fun GuideSetup(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenHeader(stringResource(R.string.menu_guide), stringResource(R.string.guide_setup)) }
-        item { WebGuideChips(guide, data, focus) }
-        data.all.firstOrNull { it.id == "nova-nova" }?.let { nova ->
-            item {
-                Chip(stringResource(R.string.guide_show_nova), onClick = { onSelect(nova.id) },
-                    modifier = focus.modifier("nova-guide"))
-            }
-        }
         item { Text(stringResource(R.string.guide_user, name), fontSize = 18.sp) }
         item { Keyboard(name, { name = it.trim() }, focus, Modifier.width(420.dp)) }
         item {
@@ -207,9 +230,4 @@ private fun GuideSetup(
             )
         }
     }
-}
-
-@Composable
-private fun Message(text: String) {
-    Text(text, color = VistioColors.TextMuted, modifier = Modifier.padding(horizontal = VistioDimens.ScreenHorizontal, vertical = 16.dp))
 }

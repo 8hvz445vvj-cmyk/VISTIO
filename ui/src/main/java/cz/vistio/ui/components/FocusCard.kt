@@ -51,9 +51,9 @@ fun FocusCard(
             pressedContainerColor = VistioColors.CardFocused,
             pressedContentColor = VistioColors.Text,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(border = BorderStroke(3.dp, VistioColors.Accent), shape = shape),
+            focusedBorder = Border(border = BorderStroke(3.dp, Color.White), shape = shape),
         ),
         content = content,
     )

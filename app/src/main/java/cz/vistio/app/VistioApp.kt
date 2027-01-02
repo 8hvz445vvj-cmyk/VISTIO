@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -59,14 +60,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun VistioApp(container: AppContainer, resumes: Int) {
+fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
+    val foreground by rememberUpdatedState(active)
     val context = LocalContext.current
     val repository = container.repository
     val store = container.store
     var section by rememberSaveable { mutableStateOf(Section.HOME) }
     var changes by remember { mutableIntStateOf(0) }
     var menuFocused by remember { mutableStateOf(false) }
-    var onAir by remember { mutableStateOf(emptyMap<String, OnAir>()) }
+    var schedule by remember { mutableStateOf(Schedule.shows) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastBack by remember { mutableLongStateOf(0L) }
     val menuRequester = remember { FocusRequester() }
     val screenStates = rememberSaveableStateHolder()
@@ -78,17 +81,19 @@ fun VistioApp(container: AppContainer, resumes: Int) {
 
     val programme: suspend (LiveChannel, LocalDate) -> List<Programme>? = { channel, date ->
         val code = channel.guideCode
-        when {
-            code == null -> null
-            // Nova vypisuje na stránce kanálu jen dnešní program.
-            code.startsWith("nova:") -> if (date != LocalDate.now()) {
+        if (code == null) {
+            null
+        } else if (code.startsWith("nova:") || code.startsWith("prima:")) {
+            // Weby stanic vypisují jen dnešní program.
+            if (date != LocalDate.now()) {
                 emptyList()
             } else {
                 withContext(Dispatchers.IO) {
-                    runCatching { container.novaGuide.load(channel.pageUrl, LocalDateTime.now()) }.getOrNull()
+                    runCatching { container.webGuide.load(code, channel.pageUrl, LocalDateTime.now()) }.getOrNull()
                 }
             }
-            else -> withContext(Dispatchers.IO) { runCatching { container.guide.load(guideUser, code, date) }.getOrNull() }
+        } else {
+            withContext(Dispatchers.IO) { runCatching { container.guide.load(guideUser, code, date) }.getOrNull() }
         }
     }
 
@@ -107,13 +112,21 @@ fun VistioApp(container: AppContainer, resumes: Int) {
                                 OnAir(show.title, show.start.millis(), end.millis())
                             }
                             Schedule.shows = Schedule.shows + (channel.id to shows)
-                            Schedule.now(channel.id, System.currentTimeMillis())?.let {
-                                onAir = onAir + (channel.id to it)
-                            }
+                            schedule = Schedule.shows
+                            now = System.currentTimeMillis()
                         }
                     }
             }
-            delay(60_000)
+            // Při přehrávání nechává procesor videu; program se doplní po návratu.
+            do delay(60_000) while (!foreground)
+        }
+    }
+
+    // Ukazatele průběhu pořadů se posouvají.
+    LaunchedEffect(resumes) {
+        while (true) {
+            if (foreground) now = System.currentTimeMillis()
+            delay(30_000)
         }
     }
 
@@ -121,7 +134,8 @@ fun VistioApp(container: AppContainer, resumes: Int) {
         all = repository.channels,
         favorites = favorites,
         history = history,
-        nowPlaying = onAir.mapValues { it.value.title },
+        shows = schedule,
+        now = now,
         open = { channel, _ ->
             // Přehrávač dostane všechny kanály, aby byly všechny v liště.
             val all = repository.channels
@@ -165,7 +179,7 @@ fun VistioApp(container: AppContainer, resumes: Int) {
         val autoFocus = !touchUi && !menuFocused
         screenStates.SaveableStateProvider(section.name) {
             when (section) {
-                Section.HOME -> HomeScreen(data, autoFocus)
+                Section.HOME -> HomeScreen(data, autoFocus) { section = Section.GUIDE }
                 Section.SEARCH -> SearchScreen(data, autoFocus)
                 Section.GUIDE -> GuideScreen(
                     data = data,
@@ -233,7 +247,7 @@ fun VistioApp(container: AppContainer, resumes: Int) {
     }
 
     val background = Modifier.fillMaxSize()
-        .background(Brush.verticalGradient(listOf(Color(0xFF101A30), VistioColors.Background)))
+        .background(Brush.verticalGradient(listOf(Color(0xFF160B2E), VistioColors.Background)))
     if (touchUi) {
         Column(background.safeDrawingPadding()) {
             Box(Modifier.weight(1f)) { screen() }

@@ -39,7 +39,7 @@ fun SearchScreen(data: Channels, autoFocus: Boolean) {
     val byShow = if (query.isBlank()) {
         emptyList()
     } else {
-        data.all.filter { data.nowPlaying[it.id]?.contains(query.trim(), ignoreCase = true) == true }
+        data.all.filter { data.current(it.id)?.title?.contains(query.trim(), ignoreCase = true) == true }
     }
     val results = (byName + byShow).distinct()
 
@@ -59,7 +59,7 @@ fun SearchScreen(data: Channels, autoFocus: Boolean) {
             Text(stringResource(R.string.search_empty), color = VistioColors.TextMuted, modifier = modifier.padding(8.dp))
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(150.dp),
+                columns = GridCells.Adaptive(180.dp),
                 modifier = modifier,
                 contentPadding = PaddingValues(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -68,7 +68,8 @@ fun SearchScreen(data: Channels, autoFocus: Boolean) {
                 items(results, key = { it.id }) { channel ->
                     ChannelCard(
                         channel = channel,
-                        subtitle = data.nowPlaying[channel.id] ?: stringResource(R.string.live_now),
+                        show = data.current(channel.id),
+                        now = data.now,
                         favorite = channel.id in data.favorites,
                         onClick = { data.open(channel, results) },
                         onLongClick = { data.toggleFavorite(channel) },

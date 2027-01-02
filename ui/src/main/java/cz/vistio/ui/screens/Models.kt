@@ -3,6 +3,7 @@ package cz.vistio.ui.screens
 import androidx.annotation.StringRes
 import cz.vistio.domain.ChannelGenre
 import cz.vistio.domain.LiveChannel
+import cz.vistio.domain.OnAir
 import cz.vistio.domain.ProviderId
 import cz.vistio.ui.R
 
@@ -11,12 +12,20 @@ data class Channels(
     val all: List<LiveChannel>,
     val favorites: List<String>,
     val history: List<String>,
-    /** Právě běžící pořad podle id kanálu (jen kde máme program). */
-    val nowPlaying: Map<String, String>,
+    /** Program od právě běžícího pořadu podle id kanálu (jen kde ho máme). */
+    val shows: Map<String, List<OnAir>>,
+    val now: Long,
     val open: (LiveChannel, List<LiveChannel>) -> Unit,
     val toggleFavorite: (LiveChannel) -> Unit,
 ) {
     fun byIds(ids: List<String>): List<LiveChannel> = ids.mapNotNull { id -> all.firstOrNull { it.id == id } }
+
+    fun current(id: String): OnAir? = shows[id]?.firstOrNull { now >= it.start && now < it.end }
+
+    fun next(id: String): OnAir? {
+        val current = current(id) ?: return null
+        return shows[id]?.firstOrNull { it.start >= current.end }
+    }
 }
 
 @StringRes

@@ -28,16 +28,12 @@ internal class LoadingView(context: Context) : LinearLayout(context) {
     }
     private val name = text(46f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD }
     private val title = text(20f, Color.WHITE)
-    private val times = text(14f, Color.parseColor("#C5CEDD"))
+    private val times = text(14f, Color.parseColor("#C9C9DD"))
     private val spinner = ProgressBar(context).apply {
-        indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#2DD4BF"))
+        indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#9F75FF"))
     }
-    private val status = text(15f, Color.parseColor("#9AA6B8"))
+    private val status = text(15f, Color.parseColor("#A6A6C0"))
     private var leaving = false
-
-    /** Přehrávač se dlouho neobjevil, obrazovka nabídne zobrazení stránky. */
-    var stalled = false
-        private set
 
     init {
         orientation = VERTICAL
@@ -54,9 +50,8 @@ internal class LoadingView(context: Context) : LinearLayout(context) {
     fun show(channel: String, live: Boolean, current: OnAir?, color: Int) {
         animate().cancel()
         leaving = false
-        stalled = false
         alpha = 1f
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(color, Color.parseColor("#070A12"), Color.parseColor("#070A12")))
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(color, Color.parseColor("#0A0A12"), Color.parseColor("#0A0A12")))
         badge.visibility = if (live) View.VISIBLE else View.GONE
         badge.setText(R.string.badge_live)
         name.text = channel
@@ -70,17 +65,11 @@ internal class LoadingView(context: Context) : LinearLayout(context) {
         visibility = View.VISIBLE
     }
 
-    fun stall() {
-        stalled = true
-        spinner.visibility = View.GONE
-        status.setText(R.string.loading_stalled)
-    }
-
     /** Plynulé zmizení. */
     fun dismiss() {
         if (leaving || visibility != View.VISIBLE) return
         leaving = true
-        animate().alpha(0f).setDuration(220).withEndAction {
+        animate().alpha(0f).setDuration(150).withEndAction {
             visibility = View.GONE
             leaving = false
         }

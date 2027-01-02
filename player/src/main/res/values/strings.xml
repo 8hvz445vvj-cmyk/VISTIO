@@ -10,12 +10,12 @@
     <string name="menu_favorite">Přidat do oblíbených</string>
     <string name="menu_unfavorite">Odebrat z oblíbených</string>
     <string name="menu_reload">Obnovit stránku</string>
-    <string name="blocked_redirect">Vistio zablokovalo odchod mimo web stanice.</string>
+    <string name="blocked_redirect">INVIEW zablokovala odchod mimo web stanice.</string>
     <string name="web_unavailable">V zařízení není dostupný Android System WebView.</string>
     <string name="web_crashed">Stránce došla paměť nebo spadla. Zkuste ji otevřít znovu.</string>
     <string name="loading_player">Připravuji přehrávač…</string>
     <string name="menu_channels">Seznam kanálů</string>
-    <string name="menu_to_vistio">Domů (Vistio)</string>
+    <string name="menu_to_vistio">Domů (INVIEW)</string>
     <string name="menu_exit">Ukončit aplikaci</string>
     <string name="strip_live">Živé vysílání</string>
     <string name="video_title">Video</string>
@@ -27,5 +27,4 @@
     <string name="retry">Zkusit znovu</string>
     <string name="back">Zpět</string>
     <string name="badge_live">ŽIVĚ</string>
-    <string name="loading_stalled">Přehrávání se zatím nespustilo. OK: zobrazit, co je na stránce (například přihlášení) · Zpět: do Vistia</string>
 </resources>

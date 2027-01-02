@@ -29,7 +29,7 @@ internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit)
     init {
         isFocusable = false
         isHorizontalScrollBarEnabled = false
-        setBackgroundColor(Color.parseColor("#E6070A12"))
+        setBackgroundColor(Color.parseColor("#E60A0A12"))
         row.setPadding(dp(24), dp(16), dp(24), dp(20))
         addView(row)
         visibility = View.GONE
@@ -72,11 +72,11 @@ internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit)
             if (show != null) {
                 val format = SimpleDateFormat("H:mm", Locale.ROOT)
                 val times = "${format.format(Date(show.start))} – ${format.format(Date(show.end))}"
-                addView(text(times, 11f, Color.parseColor("#C5CEDD")))
+                addView(text(times, 11f, Color.parseColor("#C9C9DD")))
                 val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 1000
                     progress = ((now - show.start) * 1000 / maxOf(show.end - show.start, 1)).toInt()
-                    progressTintList = ColorStateList.valueOf(Color.parseColor("#2DD4BF"))
+                    progressTintList = ColorStateList.valueOf(Color.parseColor("#9F75FF"))
                 }
                 addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)))
             }
@@ -93,8 +93,8 @@ internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit)
 
     private fun shape(focused: Boolean) = GradientDrawable().apply {
         cornerRadius = dp(12).toFloat()
-        setColor(Color.parseColor(if (focused) "#12665E" else "#141C2E"))
-        if (focused) setStroke(dp(3), Color.parseColor("#2DD4BF"))
+        setColor(Color.parseColor(if (focused) "#3B2A6E" else "#17172A"))
+        if (focused) setStroke(dp(3), Color.parseColor("#9F75FF"))
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()

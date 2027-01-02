@@ -32,14 +32,39 @@
       (document.head || document.documentElement).appendChild(css);
     }
     var v = video();
-    if (v && !v.paused && !v.__vistioSound) {
-      v.__vistioSound = true;
+    if (!v) {
+      /* Video ještě není: zmáčkneme tlačítko „Přehrát“, pokud přehrávač čeká na klepnutí. */
+      var button = document.querySelector('.vjs-big-play-button,[class*="big-play"],[class*="play-button"],' +
+        '[class*="playButton"],button[aria-label^="Přehrát"],button[aria-label^="Play"],button[title^="Přehrát"]');
+      if (button && !button.__vistioPressed && button.getBoundingClientRect().width > 4) {
+        button.__vistioPressed = true;
+        button.click();
+      }
+      return;
+    }
+    if (v.paused) {
+      if (!v.played.length) {
+        var result = v.play();
+        if (result && result.catch) result.catch(function () {});
+      }
+      return;
+    }
+    if (!v.__vistioSound && v.muted) {
       v.muted = false;
+      setTimeout(function () {
+        if (!v.paused) return;
+        v.muted = true;
+        var again = v.play();
+        if (again && again.catch) again.catch(function () {});
+      }, 400);
     }
-    if (v && v.paused && !v.played.length) {
-      var result = v.play();
-      if (result && result.catch) result.catch(function () {});
+    v.__vistioSound = true;
+    /* Stav hlásíme opakovaně, aby se jedna ztracená zpráva neprojevila. */
+    if (v.__vistioSeen !== undefined && v.currentTime > v.__vistioSeen) {
+      up({ vistio: 'has' });
+      up({ vistio: 'playing' });
     }
+    v.__vistioSeen = v.currentTime;
   }
 
   function command(name) {
@@ -88,6 +113,7 @@
     e.target.__vistioMax = 0;
     e.target.__vistioSent = false;
     delete e.target.__vistioFrom;
+    delete e.target.__vistioSeen;
   }, true);
   ['loadedmetadata', 'playing'].forEach(function (type) {
     document.addEventListener(type, function (e) {

@@ -9,7 +9,7 @@ import android.view.View
 /** Ukazatel ovládaný šipkami dálkového ovladače. */
 internal class CursorView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2DD4BF") }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#9F75FF") }
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
         style = Paint.Style.STROKE
