@@ -64,6 +64,9 @@ class WebPlayerActivity : ComponentActivity() {
 
     /** Chce uživatel jen přehrávač? */
     private var wantPlayer = false
+    /* Kolikrát jsme u kanálu zkusili zapnout celou obrazovku přehrávače a kdy naposledy. */
+    private var fullscreenTries = 0
+    private var fullscreenTriedAt = 0L
     /** Vyplňuje právě přehrávač obrazovku? */
     private var playerShown = false
     private var usePointer = false
@@ -214,6 +217,7 @@ class WebPlayerActivity : ComponentActivity() {
 
     private fun open(position: Int) {
         index = position
+        fullscreenTries = 0
         allowed = allowedFor(position)
         val url = urls[position]
         if (!isAllowedPage(url, allowed)) return
@@ -293,17 +297,56 @@ class WebPlayerActivity : ComponentActivity() {
             updateLoading("")
             return
         }
-        val call = "window.__vistio ? window.__vistio.tick($wantPlayer, $forcePlayer, '${store.cookieMode}') : 'none'"
+        val call = "window.__vistio ? window.__vistio.tick($wantPlayer, $forcePlayer, '${store.cookieMode}', $bare) : 'none'"
         web.evaluateJavascript(call) { result ->
-            val state = result.trim('"')
+            var state = result.trim('"')
             // Skript se do stránky vkládá jen jednou.
             if (state == "none" || state == "null") {
                 web.evaluateJavascript(script, null)
                 return@evaluateJavascript
             }
             if (awaitingPage) return@evaluateJavascript
+            if (state == "native") state = nativeState()
             playerShown = state == "player" || state == "ready" || state == "fitting"
             updateLoading(state)
+        }
+    }
+
+    /** U Primy stránku neupravujeme, jen v ní zapneme celou obrazovku přehrávače. */
+    private val bare: Boolean
+        get() = !videoPage && ids.getOrNull(index).orEmpty().startsWith("prima-")
+
+    /** Hraje v neupravené stránce: „ready“, až je na celé obrazovce nebo to opakovaně nejde. */
+    private fun nativeState(): String {
+        if (fullscreenView != null) {
+            fullscreenTries = 0
+            return "ready"
+        }
+        if (fullscreenTries >= FULLSCREEN_TRIES) return "ready"
+        val now = SystemClock.uptimeMillis()
+        if (!usePointer && strip?.visibility != View.VISIBLE && now - fullscreenTriedAt > 1_500) {
+            fullscreenTriedAt = now
+            fullscreenTries++
+            enterFullscreen()
+        }
+        return "player"
+    }
+
+    private fun enterFullscreen() {
+        val web = webView ?: return
+        web.evaluateJavascript("window.__vistio ? window.__vistio.arm() : ''") { result ->
+            val parts = result.trim('"').split(',').mapNotNull { it.toFloatOrNull() }
+            if (parts.size != 2 || webView !== web) return@evaluateJavascript
+            // Klepnutí jde přímo do webu, aby ho nezachytila úvodní obrazovka nad ním.
+            val time = SystemClock.uptimeMillis()
+            listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 60L).forEach { (action, delay) ->
+                val motion = MotionEvent.obtain(
+                    time, time + delay, action, parts[0] * web.width, parts[1] * web.height, 0,
+                )
+                motion.source = InputDevice.SOURCE_TOUCHSCREEN
+                web.dispatchTouchEvent(motion)
+                motion.recycle()
+            }
         }
     }
 
@@ -333,8 +376,6 @@ class WebPlayerActivity : ComponentActivity() {
     private fun showStrip() {
         val bar = strip ?: return
         if (ids.size < 2) return
-        // Vlastní celá obrazovka stránky by lištu zakryla.
-        leaveFullscreen()
         val items = names.mapIndexed { i, name ->
             StripItem(name, Schedule.now(ids[i], System.currentTimeMillis()))
         }
@@ -540,6 +581,8 @@ class WebPlayerActivity : ComponentActivity() {
             }
             fullscreenView = view
             fullscreenCallback = callback
+            // Nad webem, ale pod úvodní obrazovkou a lištou kanálů.
+            view.elevation = 10f
             root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             cursor?.visibility = View.GONE
             systemBars(visible = false)
@@ -567,6 +610,8 @@ class WebPlayerActivity : ComponentActivity() {
             val here = Uri.parse(web?.url.orEmpty()).path.orEmpty().trimEnd('/')
             when {
                 strip?.visibility == View.VISIBLE -> strip?.visibility = View.GONE
+                // U Primy by odchod z celé obrazovky jen odkryl web, Zpět proto vede rovnou domů.
+                fullscreenView != null && bare -> finish()
                 fullscreenView != null -> leaveFullscreen()
                 usePointer -> setPointer(false)
                 loading?.visibility == View.VISIBLE && !videoPage -> finish()
@@ -804,6 +849,7 @@ class WebPlayerActivity : ComponentActivity() {
         private const val DOUBLE_PRESS_MS = 600L
         private const val COMMAND_ANSWER_MS = 500L
         private const val STATE_INDEX = "index"
+        private const val FULLSCREEN_TRIES = 3
         private const val POLL_MS = 3_000L
         private const val SETTLE_MS = 2_000L
         private const val FAST_POLL_MS = 250L

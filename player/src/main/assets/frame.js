@@ -25,6 +25,63 @@
     }
   }
 
+  /* Klepnutí od aplikace použijeme jen na celou obrazovku; přehrávač ho nedostane. */
+  var armedUntil = 0;
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(function (type) {
+    addEventListener(type, function (e) {
+      if (top || Date.now() > armedUntil) return;
+      e.stopImmediatePropagation();
+      if (type !== 'click') return;
+      e.preventDefault();
+      armedUntil = 0;
+      var v = video();
+      if (!v) return;
+      /* Celý obal přehrávače, ať zůstanou jeho ovládací prvky a reklamní vrstva. */
+      var box = v;
+      while (box.parentElement && box.parentElement !== document.body &&
+        Math.abs(box.parentElement.clientWidth - v.clientWidth) <= v.clientWidth * 0.08 &&
+        Math.abs(box.parentElement.clientHeight - v.clientHeight) <= v.clientHeight * 0.12) box = box.parentElement;
+      if (box.requestFullscreen) box.requestFullscreen().catch(function () {});
+    }, { capture: true, passive: false });
+  });
+
+  /* Jako fill(), ale bez zásahu do vzhledu: jen spustí video, zapne zvuk a hlásí pohyb obrazu. */
+  function go() {
+    if (top) return;
+    var v = video();
+    if (!v) {
+      var button = document.querySelector('.vjs-big-play-button,[class*="big-play"],[class*="play-button"],' +
+        '[class*="playButton"],button[aria-label^="Přehrát"],button[aria-label^="Play"],button[title^="Přehrát"]');
+      if (button && !button.__vistioPressed && button.getBoundingClientRect().width > 4) {
+        button.__vistioPressed = true;
+        button.click();
+      }
+      return;
+    }
+    if (v.paused) {
+      if (!v.played.length) {
+        var result = v.play();
+        if (result && result.catch) result.catch(function () {});
+      }
+      return;
+    }
+    if (!v.__vistioSound && v.muted) {
+      v.muted = false;
+      setTimeout(function () {
+        if (!v.paused) return;
+        v.muted = true;
+        var again = v.play();
+        if (again && again.catch) again.catch(function () {});
+      }, 400);
+    }
+    v.__vistioSound = true;
+    if (v.__vistioSeen !== undefined && v.currentTime > v.__vistioSeen) {
+      up({ vistio: 'has' });
+      up({ vistio: 'playing' });
+    }
+    v.__vistioSeen = v.currentTime;
+  }
+
   /* Rámec s přehrávačem: obraz na celou plochu a na střed, video se rovnou spustí. */
   function fill() {
     if (top) return;
@@ -80,7 +137,9 @@
 
   function command(name) {
     if (name === 'fill') fill();
-    var v = name === 'fill' ? null : video();
+    if (name === 'go') go();
+    if (name === 'arm') armedUntil = Date.now() + 1000;
+    var v = name === 'fill' || name === 'go' || name === 'arm' ? null : video();
     if (v) {
       if (name === 'toggle') {
         if (v.paused) v.play(); else v.pause();

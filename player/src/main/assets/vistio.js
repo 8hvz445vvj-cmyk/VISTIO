@@ -278,14 +278,74 @@
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
+  /*
+   * Přehrávač, který nesnese úpravy stránky (Prima měla černý obraz se zvukem): nic nepřestavujeme
+   * ani neskrýváme. Aplikace pak klepnutím zapne celou obrazovku samotného přehrávače.
+   */
+  function untouched(cookies) {
+    consent(cookies);
+    unsupported();
+    if (!played && needsUser()) return 'user';
+    if (!filled || !document.contains(filled) || elsewhere()) {
+      filled = findPlayer();
+      started = false;
+      if (!filled) return 'page';
+      filled.scrollIntoView({ block: 'center', inline: 'center' });
+      if (filled.tagName === 'IFRAME') filled.setAttribute('allowfullscreen', '');
+    }
+    if (!started) pressPlay(filled);
+    if (filled.tagName === 'IFRAME' && filled.contentWindow) {
+      filled.contentWindow.postMessage({ vistio: 'cmd', name: 'go' }, '*');
+    }
+    var own = ownVideos(), active = own.length ? own.some(function (v) {
+      var moved = v.__vistioLast !== undefined && v.currentTime > v.__vistioLast;
+      v.__vistioLast = v.currentTime;
+      return !v.paused && v.readyState >= 3 && moved;
+    }) : framePlaying();
+    if (!active && own.length && !started && own[0].paused) {
+      var result = own[0].play();
+      if (result && result.catch) result.catch(function () {});
+    }
+    if (active) {
+      if (own.length && !started) own.forEach(unmute);
+      started = true;
+      played = true;
+    }
+    return active ? 'native' : 'player';
+  }
+
+  /* Jedno klepnutí od aplikace nepustíme do stránky a použijeme ho na celou obrazovku přehrávače. */
+  var armedUntil = 0;
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      if (Date.now() > armedUntil) return;
+      e.stopImmediatePropagation();
+      if (type !== 'click') return;
+      e.preventDefault();
+      armedUntil = 0;
+      if (filled && filled.requestFullscreen) filled.requestFullscreen().catch(function () {});
+    }, { capture: true, passive: false });
+  });
+
   window.__vistio = {
+    /* Připraví stránku na klepnutí a vrátí střed přehrávače jako podíl obrazovky. */
+    arm: function () {
+      if (!filled) return '';
+      armedUntil = Date.now() + 1000;
+      if (filled.tagName === 'IFRAME' && filled.contentWindow) {
+        filled.contentWindow.postMessage({ vistio: 'cmd', name: 'arm' }, '*');
+      }
+      var r = filled.getBoundingClientRect();
+      return ((r.left + r.width / 2) / innerWidth) + ',' + ((r.top + r.height / 2) / innerHeight);
+    },
     /*
      * "ready"  přehrávač vyplňuje obrazovku a hraje
      * "player" vyplňuje obrazovku, ale ještě nehraje
      * "user"   stránka potřebuje uživatele (přihlášení, souhlas)
      * "page"   přehrávač zatím není
      */
-    tick: function (wantPlayer, force, cookies) {
+    tick: function (wantPlayer, force, cookies, bare) {
+      if (bare && wantPlayer) return untouched(cookies);
       if (wantPlayer && !force && running()) {
         /* Okno o cookies se může objevit až během přehrávání. */
         if (++ticks % 4 === 0) consent(cookies);
