@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cz.vistio.domain.ChannelGenre
+import cz.vistio.ui.LocalTouchUi
 import cz.vistio.ui.R
 import cz.vistio.ui.components.Chip
 import cz.vistio.ui.components.ScreenHeader
@@ -29,13 +30,17 @@ fun CategoriesScreen(data: Channels, autoFocus: Boolean) {
 fun FavoritesScreen(data: Channels, autoFocus: Boolean, onHome: () -> Unit) {
     val list = data.byIds(data.favorites)
     if (list.isEmpty()) {
-        EmptyScreen(R.string.menu_favorites, R.string.favorites_empty, autoFocus, onHome)
+        val hint = if (LocalTouchUi.current) R.string.favorites_empty_touch else R.string.favorites_empty
+        EmptyScreen(R.string.menu_favorites, hint, autoFocus, onHome)
         return
     }
     // Po odebrání položky se focus vrátí na první zbývající.
     key(list.size) {
         ChannelShelves(listOf(Shelf("fav", stringResource(R.string.menu_favorites), list)), data, autoFocus) {
-            Header(R.string.menu_favorites, R.string.favorites_description)
+            Header(
+                R.string.menu_favorites,
+                if (LocalTouchUi.current) R.string.favorites_description_touch else R.string.favorites_description,
+            )
         }
     }
 }

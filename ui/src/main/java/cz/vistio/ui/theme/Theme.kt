@@ -29,7 +29,9 @@ object VistioDimens {
         @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 32.dp
     val ScreenVertical: Dp
         @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 16.dp else 27.dp
-    val CardCorner = 14.dp
+    /** Na dotykových zařízeních jsou rohy výrazněji zaoblené. */
+    val CardCorner: Dp
+        @Composable @ReadOnlyComposable get() = if (LocalTouchUi.current) 22.dp else 14.dp
     val Gap = 16.dp
 }
 

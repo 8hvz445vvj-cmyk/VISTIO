@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +74,7 @@ fun SideMenu(
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .focusRestorer(selectedRequester)
             .focusGroup()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp, vertical = VistioDimens.ScreenVertical),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -105,28 +114,71 @@ fun SideMenu(
     }
 }
 
-/** Spodní lišta pro telefon. */
+/** Spodní lišta pro telefon: čtyři hlavní místa a pod „Více“ zbytek. */
 @Composable
 fun BottomBar(selected: Section, onSelect: (Section) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(VistioColors.Card).padding(vertical = 4.dp)) {
-        entries.forEach { entry ->
-            val color = if (entry.section == selected) VistioColors.Accent else VistioColors.TextMuted
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onSelect(entry.section) }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    painter = painterResource(entry.icon),
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(stringResource(entry.label), fontSize = 9.sp, color = color, maxLines = 1, softWrap = false)
+    var open by remember { mutableStateOf(false) }
+    val main = listOf(Section.HOME, Section.GUIDE, Section.SEARCH, Section.FAVORITES)
+    val more = entries.filter { it.section !in main }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .background(VistioColors.Card, RoundedCornerShape(28.dp))
+            .padding(6.dp),
+    ) {
+        if (open) {
+            more.forEach { entry ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (entry.section == selected) VistioColors.AccentSoft else Color.Transparent)
+                        .clickable {
+                            open = false
+                            onSelect(entry.section)
+                        }
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(entry.icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(entry.label), fontSize = 15.sp)
+                }
             }
         }
+        Row(Modifier.fillMaxWidth()) {
+            main.forEach { section ->
+                val entry = entries.first { it.section == section }
+                BarItem(entry.icon, entry.label, !open && section == selected, Modifier.weight(1f)) {
+                    open = false
+                    onSelect(section)
+                }
+            }
+            BarItem(R.drawable.ic_categories, R.string.menu_more, open || selected !in main, Modifier.weight(1f)) {
+                open = !open
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarItem(@DrawableRes icon: Int, @StringRes label: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = if (active) Color.White else VistioColors.TextMuted,
+            modifier = Modifier
+                .background(if (active) VistioColors.Accent else Color.Transparent, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .size(20.dp),
+        )
+        Text(stringResource(label), fontSize = 11.sp, maxLines = 1, softWrap = false,
+            color = if (active) Color.White else VistioColors.TextMuted)
     }
 }

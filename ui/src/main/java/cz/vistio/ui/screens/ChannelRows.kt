@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cz.vistio.domain.LiveChannel
+import cz.vistio.ui.LocalTouchUi
 import cz.vistio.ui.components.ChannelCard
 import cz.vistio.ui.components.ChannelTile
 import cz.vistio.ui.components.FocusMemory
@@ -47,7 +48,7 @@ fun ChannelShelves(
     val focus = rememberFocusMemory(defaultKey = first.orEmpty(), autoFocus = autoFocus)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = if (LocalTouchUi.current) 24.dp else 180.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") { header() }

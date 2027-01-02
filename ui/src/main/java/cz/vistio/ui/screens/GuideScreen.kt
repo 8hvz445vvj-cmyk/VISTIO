@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import cz.vistio.ui.LocalTouchUi
 import cz.vistio.domain.LiveChannel
 import cz.vistio.domain.OnAir
 import cz.vistio.domain.Programme
@@ -121,7 +122,7 @@ private fun GuideRow(
     Row(Modifier.fillMaxWidth().padding(start = VistioDimens.ScreenHorizontal), verticalAlignment = Alignment.CenterVertically) {
         FocusCard(
             onClick = { data.open(channel, data.all) },
-            modifier = Modifier.width(132.dp).height(84.dp).then(focus.modifier("tile:${channel.id}")),
+            modifier = Modifier.width(if (LocalTouchUi.current) 92.dp else 132.dp).height(84.dp).then(focus.modifier("tile:${channel.id}")),
         ) {
             Box(
                 Modifier.fillMaxSize()

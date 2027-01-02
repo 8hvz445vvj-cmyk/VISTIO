@@ -1,6 +1,12 @@
 package cz.vistio.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -29,11 +35,21 @@ fun FocusCard(
 ) {
     val shape = RoundedCornerShape(VistioDimens.CardCorner)
     if (LocalTouchUi.current) {
+        // Po stisku se dlaždice lehce zmenší, ať je dotek znát.
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
         Box(
             modifier = modifier
+                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(shape)
                 .background(containerColor)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
             content = content,
         )
         return

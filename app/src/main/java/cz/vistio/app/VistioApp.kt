@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
@@ -265,13 +266,15 @@ fun VistioApp(container: AppContainer, resumes: Int, active: Boolean) {
 
     val background = Modifier.fillMaxSize()
         .background(Brush.verticalGradient(listOf(Color(0xFF160B2E), VistioColors.Background)))
-    if (touchUi) {
+    // Na tabletu (a telefonu na šířku) je dost místa pro postranní menu.
+    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    if (touchUi && !wide) {
         Column(background.safeDrawingPadding()) {
             Box(Modifier.weight(1f)) { screen() }
             BottomBar(selected = section, onSelect = { section = it })
         }
     } else {
-        Row(background) {
+        Row(if (touchUi) background.safeDrawingPadding() else background) {
             SideMenu(
                 selected = section,
                 selectedRequester = menuRequester,

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -161,18 +162,22 @@ class WebPlayerActivity : ComponentActivity() {
             }
         } else {
             // Telefon nemá dlouhé OK, nabídku otevírá tlačítko v rohu.
-            val button = TextView(this).apply {
-                text = "⋮"
-                textSize = 24f
-                setTextColor(Color.WHITE)
-                setBackgroundColor(0x88000000.toInt())
-                gravity = Gravity.CENTER
-                elevation = 100f
-                contentDescription = getString(R.string.menu_title)
-                setOnClickListener { showMenu() }
-            }
             val size = (44 * resources.displayMetrics.density).toInt()
-            root.addView(button, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END))
+            if (ids.size > 1) {
+                val channels = roundButton("▦", getString(R.string.menu_channels)) {
+                    if (strip?.visibility == View.VISIBLE) strip?.visibility = View.GONE else showStrip()
+                }
+                root.addView(channels, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
+                    topMargin = size / 5
+                    marginEnd = size + size * 2 / 5
+                })
+            }
+            val button = roundButton("⋮", getString(R.string.menu_title)) { showMenu() }
+            root.addView(button, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
+                topMargin = size / 5
+                marginEnd = size / 5
+            })
+
             if (wantPlayer) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         setContentView(root)
@@ -208,6 +213,21 @@ class WebPlayerActivity : ComponentActivity() {
         open(index)
         // U kanálu je jen úvodní obrazovka, nápověda se ukazuje u stránek.
         if (tv && !wantPlayer) Toast.makeText(this, R.string.hint_page, Toast.LENGTH_LONG).show()
+    }
+
+    /** Kulaté poloprůhledné tlačítko nad obrazem (jen dotyková zařízení). */
+    private fun roundButton(symbol: String, label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = symbol
+        textSize = 20f
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0x99000000.toInt())
+        }
+        gravity = Gravity.CENTER
+        elevation = 100f
+        contentDescription = label
+        setOnClickListener { onClick() }
     }
 
     private fun list(key: String): List<String> = intent.getStringArrayExtra(key)?.toList().orEmpty()

@@ -80,4 +80,7 @@
     <string name="row_now">Právě běží</string>
     <string name="hero_play">▶  Přehrát</string>
     <string name="hero_info">TV program</string>
+    <string name="menu_more">Více</string>
+    <string name="favorites_description_touch">Podržením prstu kanál odeberete.</string>
+    <string name="favorites_empty_touch">Zatím tu nic není. Podržte prst na kanálu a přidá se sem.</string>
 </resources>

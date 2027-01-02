@@ -92,7 +92,7 @@ internal class ChannelStrip(context: Context, private val onPick: (Int) -> Unit)
     }
 
     private fun shape(focused: Boolean) = GradientDrawable().apply {
-        cornerRadius = dp(12).toFloat()
+        cornerRadius = dp(20).toFloat()
         setColor(Color.parseColor(if (focused) "#3B2A6E" else "#17172A"))
         if (focused) setStroke(dp(3), Color.parseColor("#9F75FF"))
     }

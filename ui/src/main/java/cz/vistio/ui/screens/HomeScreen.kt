@@ -45,6 +45,10 @@ import cz.vistio.ui.theme.VistioDimens
 /** Domů: velký náhled vybraného kanálu a pod ním řady kanálů. */
 @Composable
 fun HomeScreen(data: Channels, autoFocus: Boolean, openGuide: () -> Unit) {
+    if (LocalTouchUi.current) {
+        TouchHome(data, openGuide)
+        return
+    }
     val recent = data.byIds(data.history).take(10)
     val favorites = data.byIds(data.favorites)
     val main = data.byIds(listOf("ct-1", "ct-2", "nova-nova", "prima-prima", "ct-24", "ct-sport"))
@@ -62,15 +66,11 @@ fun HomeScreen(data: Channels, autoFocus: Boolean, openGuide: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(recent.firstOrNull()?.id.orEmpty()) }
     val featured = data.all.firstOrNull { it.id == selected } ?: recent.firstOrNull() ?: data.all.firstOrNull() ?: return
 
-    if (LocalTouchUi.current) {
-        ChannelShelves(shelves, data, autoFocus) { Hero(featured, data, openGuide) }
-    } else {
-        Column(Modifier.fillMaxSize().padding(top = VistioDimens.ScreenVertical)) {
-            Hero(featured, data, openGuide)
-            // Vybraná řada zůstává nahoře pod náhledem, obsah se posouvá pod ní.
-            Pivot(start = 40.dp) {
-                ChannelShelves(shelves, data, autoFocus, onFocused = { selected = it.id }) {}
-            }
+    Column(Modifier.fillMaxSize().padding(top = VistioDimens.ScreenVertical)) {
+        Hero(featured, data, openGuide)
+        // Vybraná řada zůstává nahoře pod náhledem, obsah se posouvá pod ní.
+        Pivot(start = 40.dp) {
+            ChannelShelves(shelves, data, autoFocus, onFocused = { selected = it.id }) {}
         }
     }
 }
